@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'EduTrack Academy', schoolPhone: '+1-800-EDUTRACK' },
+    meta: { version: 3, schoolName: 'SuperKids Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/logo.svg' },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
@@ -402,5 +402,9 @@ const Session = (() => {
     return _user && _user.role === 'superadmin' && !_impersonating;
   }
 
-  return { login, logout, impersonate, current, isImpersonating, originalUser, hasPermission, canDelete };
+  function updateCurrent(updatedUser) {
+    if (_user && _user.id === updatedUser.id) _user = { ..._user, ...updatedUser };
+  }
+
+  return { login, logout, impersonate, current, isImpersonating, originalUser, hasPermission, canDelete, updateCurrent };
 })();

@@ -14,11 +14,31 @@ body {
 /* ---- Login Page ---- */
 .login-bg {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 100%);
+  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 40%, #6d28d9 70%, #ec4899 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-bg::before {
+  content: '';
+  position: absolute;
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.04);
+  top: -100px; left: -100px;
+}
+
+.login-bg::after {
+  content: '';
+  position: absolute;
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.04);
+  bottom: -50px; right: -50px;
 }
 
 .login-card {
@@ -47,7 +67,7 @@ body {
   position: fixed;
   left: 0; top: 0; bottom: 0;
   width: 260px;
-  background: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%);
+  background: linear-gradient(180deg, #1e1b4b 0%, #312e81 60%, #4c1d95 100%);
   color: #e0e7ff;
   display: flex;
   flex-direction: column;
@@ -57,12 +77,13 @@ body {
 }
 
 .sidebar-logo {
-  padding: 24px 20px 16px;
+  padding: 16px 20px 14px;
   border-bottom: 1px solid rgba(255,255,255,0.1);
 }
 
-.sidebar-logo h1 { font-size: 22px; font-weight: 900; color: #fff; margin: 0; }
-.sidebar-logo p { font-size: 11px; color: #a5b4fc; margin: 4px 0 0; }
+.sidebar-logo h1 { font-size: 18px; font-weight: 900; color: #fff; margin: 0; }
+.sidebar-logo p { font-size: 10px; color: #a5b4fc; margin: 4px 0 0; }
+.sidebar-logo img { display: block; }
 
 .sidebar-user {
   padding: 14px 20px;

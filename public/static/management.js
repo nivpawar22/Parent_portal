@@ -681,6 +681,16 @@ function renderSettingsTab() {
   return `
     <div class="card" style="max-width:600px">
       <div class="card-title" style="margin-bottom:20px"><i class="fas fa-cog" style="color:#6366f1"></i> School Settings</div>
+      
+      <!-- School Logo Preview -->
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:20px">
+        <img src="${meta.schoolLogo || '/static/logo.svg'}" alt="School Logo" style="width:64px;height:64px;border-radius:12px;object-fit:contain;border:2px solid #e0e7ff;background:#fff"/>
+        <div>
+          <div style="font-weight:700;color:#1e293b">${meta.schoolName}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px">School Logo & Name</div>
+        </div>
+      </div>
+
       <div class="form-group"><label class="form-label">School Name</label><input class="form-control" id="set-name" value="${meta.schoolName}"/></div>
       <div class="form-group"><label class="form-label">School Phone</label><input class="form-control" id="set-phone" value="${meta.schoolPhone || ''}"/></div>
       <hr class="divider"/>
@@ -709,5 +719,211 @@ function resetAllData() {
   }, 'Reset Everything', true);
 }
 
+// ---- My Profile (Super Admin) ----
+function renderMyProfile() {
+  const user = Session.current();
+  if (user.role !== 'superadmin' || Session.isImpersonating()) {
+    showToast('Access denied', 'error');
+    navigate('dashboard');
+    return;
+  }
+
+  const content = `
+    <div style="max-width:680px;margin:0 auto">
+      <!-- Profile Card -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:24px">
+          <i class="fas fa-user-circle" style="color:#6366f1"></i> My Profile
+        </div>
+
+        <div style="display:flex;align-items:center;gap:20px;padding:20px;background:linear-gradient(135deg,#eef2ff,#fdf4ff);border-radius:14px;margin-bottom:24px">
+          <div style="width:80px;height:80px;border-radius:50%;background:${user.avatar || '#6366f1'};display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;color:#fff;flex-shrink:0;box-shadow:0 4px 12px rgba(99,102,241,0.3)">
+            ${(user.name || '?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+          </div>
+          <div>
+            <div style="font-size:20px;font-weight:800;color:#1e293b">${user.name}</div>
+            <div style="font-size:13px;color:#6366f1;font-weight:600;margin-top:2px"><i class="fas fa-shield-alt"></i> Super Admin</div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px"><i class="fas fa-envelope"></i> ${user.email || 'Not set'} &nbsp; <i class="fas fa-phone"></i> ${user.phone || 'Not set'}</div>
+          </div>
+        </div>
+
+        <!-- Edit Profile Form -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Full Name <span style="color:#ef4444">*</span></label>
+            <input class="form-control" id="prof-name" type="text" value="${user.name || ''}" placeholder="Full Name" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email Address <span style="color:#ef4444">*</span></label>
+            <input class="form-control" id="prof-email" type="email" value="${user.email || ''}" placeholder="admin@school.com" required/>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px"><i class="fas fa-info-circle"></i> Required for password reset</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mobile Number <span style="color:#ef4444">*</span></label>
+            <input class="form-control" id="prof-phone" type="tel" value="${user.phone || ''}" placeholder="+1-555-0100" required/>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px"><i class="fas fa-info-circle"></i> Required for password reset</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input class="form-control" value="${user.username || ''}" disabled style="background:#f1f5f9;color:#94a3b8;cursor:not-allowed"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Avatar Color</label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px" id="avatar-picker">
+              ${['#6366f1','#ec4899','#10b981','#f59e0b','#ef4444','#06b6d4','#8b5cf6','#84cc16'].map(c=>`
+                <div onclick="selectAvatarColor('${c}')" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${user.avatar===c?'#1e293b':'transparent'};transition:border 0.2s" data-color="${c}"></div>
+              `).join('')}
+            </div>
+            <input type="hidden" id="prof-avatar" value="${user.avatar || '#6366f1'}"/>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()" style="margin-top:8px">
+          <i class="fas fa-save"></i> Save Profile
+        </button>
+      </div>
+
+      <!-- Change Password Card -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:20px">
+          <i class="fas fa-key" style="color:#f59e0b"></i> Change Password
+        </div>
+        
+        <div style="padding:12px;background:#fef3c7;border-radius:10px;margin-bottom:20px;font-size:13px;color:#92400e">
+          <i class="fas fa-exclamation-triangle"></i>
+          <strong>Password Reset Requirements:</strong> You must have a valid <strong>Email</strong> and <strong>Mobile Number</strong> saved in your profile to reset your password.
+          ${(!user.email || !user.phone) ? `<div style="margin-top:8px;color:#dc2626;font-weight:700"><i class="fas fa-times-circle"></i> Please complete your profile (email + mobile) before changing password.</div>` : `<div style="margin-top:8px;color:#065f46;font-weight:700"><i class="fas fa-check-circle"></i> Profile is complete. You can change your password.</div>`}
+        </div>
+
+        ${(!user.email || !user.phone) ? `
+        <div style="text-align:center;padding:20px;color:#94a3b8">
+          <i class="fas fa-lock" style="font-size:36px;margin-bottom:12px;opacity:0.4"></i>
+          <p>Complete your profile above (set email &amp; mobile) to enable password change.</p>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('prof-email').focus()">
+            <i class="fas fa-edit"></i> Complete Profile First
+          </button>
+        </div>
+        ` : `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Current Password <span style="color:#ef4444">*</span></label>
+            <div style="position:relative">
+              <input class="form-control" id="pw-current" type="password" placeholder="Enter current password"/>
+              <i class="fas fa-eye" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#94a3b8;cursor:pointer" onclick="togglePwVis('pw-current',this)"></i>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Password <span style="color:#ef4444">*</span></label>
+            <div style="position:relative">
+              <input class="form-control" id="pw-new" type="password" placeholder="Min 6 characters"/>
+              <i class="fas fa-eye" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#94a3b8;cursor:pointer" onclick="togglePwVis('pw-new',this)"></i>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm New Password <span style="color:#ef4444">*</span></label>
+            <div style="position:relative">
+              <input class="form-control" id="pw-confirm" type="password" placeholder="Repeat new password"/>
+              <i class="fas fa-eye" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#94a3b8;cursor:pointer" onclick="togglePwVis('pw-confirm',this)"></i>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:#64748b;margin-bottom:16px">
+          <i class="fas fa-shield-alt"></i> Password reset verification will be sent to: <strong>${user.email}</strong> &amp; <strong>${user.phone}</strong>
+        </div>
+        <button class="btn btn-warning" onclick="changePassword()">
+          <i class="fas fa-key"></i> Change Password
+        </button>
+        `}
+      </div>
+    </div>`;
+
+  renderLayout('my-profile', content, 'My Profile', 'Super Admin');
+}
+
+function selectAvatarColor(color) {
+  document.getElementById('prof-avatar').value = color;
+  document.querySelectorAll('#avatar-picker div[data-color]').forEach(el => {
+    el.style.border = `3px solid ${el.dataset.color === color ? '#1e293b' : 'transparent'}`;
+  });
+}
+
+function togglePwVis(inputId, icon) {
+  const inp = document.getElementById(inputId);
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    icon.classList.replace('fa-eye', 'fa-eye-slash');
+  } else {
+    inp.type = 'password';
+    icon.classList.replace('fa-eye-slash', 'fa-eye');
+  }
+}
+
+function saveProfile() {
+  const name = document.getElementById('prof-name').value.trim();
+  const email = document.getElementById('prof-email').value.trim();
+  const phone = document.getElementById('prof-phone').value.trim();
+  const avatar = document.getElementById('prof-avatar').value;
+
+  if (!name) { showToast('Name is required.', 'error'); return; }
+  if (!email) { showToast('Email is required.', 'error'); document.getElementById('prof-email').focus(); return; }
+  if (!phone) { showToast('Mobile number is required.', 'error'); document.getElementById('prof-phone').focus(); return; }
+
+  // Basic email validation
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast('Please enter a valid email address.', 'error');
+    document.getElementById('prof-email').focus();
+    return;
+  }
+
+  const data = DB.get();
+  const user = Session.current();
+  const idx = data.users.findIndex(u => u.id === user.id);
+  if (idx === -1) { showToast('User not found.', 'error'); return; }
+
+  data.users[idx].name = name;
+  data.users[idx].email = email;
+  data.users[idx].phone = phone;
+  data.users[idx].avatar = avatar;
+  DB.commit();
+
+  // Update session
+  Session.updateCurrent(data.users[idx]);
+  showToast('Profile updated successfully!', 'success');
+
+  // Re-render to reflect changes
+  setTimeout(() => renderMyProfile(), 600);
+}
+
+function changePassword() {
+  const current = document.getElementById('pw-current').value;
+  const newPw = document.getElementById('pw-new').value;
+  const confirm = document.getElementById('pw-confirm').value;
+
+  const user = Session.current();
+
+  if (!current) { showToast('Enter your current password.', 'error'); return; }
+  if (current !== user.password) { showToast('Current password is incorrect.', 'error'); return; }
+  if (!newPw || newPw.length < 6) { showToast('New password must be at least 6 characters.', 'error'); return; }
+  if (newPw !== confirm) { showToast('Passwords do not match.', 'error'); return; }
+  if (newPw === current) { showToast('New password must be different from current.', 'warning'); return; }
+
+  // Verify mandatory fields (email + phone)
+  if (!user.email || !user.phone) {
+    showToast('Email and mobile number are required to change password. Please update your profile first.', 'error');
+    return;
+  }
+
+  const data = DB.get();
+  const idx = data.users.findIndex(u => u.id === user.id);
+  data.users[idx].password = newPw;
+  DB.commit();
+  Session.updateCurrent(data.users[idx]);
+
+  document.getElementById('pw-current').value = '';
+  document.getElementById('pw-new').value = '';
+  document.getElementById('pw-confirm').value = '';
+  showToast('Password changed successfully!', 'success');
+}
+
 // Register route
 registerRoute('management', renderManagement);
+registerRoute('my-profile', renderMyProfile);

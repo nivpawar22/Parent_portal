@@ -118,6 +118,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     // Management tab only for superadmin (not impersonated)
     if (user.role === 'superadmin' && !isImp) {
       navItems.push({ id: 'management', icon: 'fa-cogs', label: 'Management', divider: true });
+      navItems.push({ id: 'my-profile', icon: 'fa-user-circle', label: 'My Profile' });
     }
 
     // Filter based on subadmin permissions
@@ -159,8 +160,14 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     <!-- Sidebar -->
     <nav class="sidebar" id="sidebar">
       <div class="sidebar-logo">
-        <h1>🎓 EduTrack</h1>
-        <p>${data.meta.schoolName}</p>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="School Logo" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:#fff;object-fit:contain;flex-shrink:0;"/>
+          <div>
+            <h1 style="font-size:16px;font-weight:900;color:#fff;margin:0;line-height:1.2">SuperKids</h1>
+            <p style="margin:0;font-size:10px;color:#a5b4fc">Preschool</p>
+          </div>
+        </div>
+        <p style="font-size:10px;color:#c7d2fe;margin:0;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1)">${data.meta.schoolName}</p>
       </div>
 
       ${isImp ? `
@@ -172,12 +179,13 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         </button>
       </div>` : ''}
 
-      <div class="sidebar-user">
+      <div class="sidebar-user" ${user.role === 'superadmin' && !isImp ? 'onclick="navigate(\'my-profile\')" style="cursor:pointer" title="Edit Profile"' : ''}>
         ${avatarHtml(user.name, user.avatar)}
         <div class="info">
           <div class="name">${user.name}</div>
           <div class="role" style="color:${roleColor}">${roleLabel}</div>
         </div>
+        ${user.role === 'superadmin' && !isImp ? '<i class="fas fa-edit" style="margin-left:auto;font-size:11px;color:#a5b4fc"></i>' : ''}
       </div>
 
       <div style="flex:1">
@@ -205,6 +213,11 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
+          <div style="display:flex;align-items:center;gap:8px">
+            <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain;"/>
+            <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
+          </div>
+          <div style="width:1px;height:20px;background:#e2e8f0"></div>
           <span style="font-size:13px;color:#64748b">${user.name}</span>
           ${avatarHtml(user.name, user.avatar)}
         </div>
@@ -264,8 +277,9 @@ function renderLogin() {
       <div class="login-card">
         <div style="text-align:center;margin-bottom:28px">
           <div style="font-size:52px;margin-bottom:10px">🎓</div>
-          <h1 style="font-size:26px;font-weight:900;color:#1e293b;margin:0">EduTrack</h1>
-          <p style="color:#64748b;font-size:14px;margin:6px 0 0">School Management Portal</p>
+          <img src="/static/logo.svg" alt="SuperKids Preschool Logo" style="width:80px;height:80px;border-radius:50%;border:3px solid #e0e7ff;margin-bottom:10px"/>
+          <h1 style="font-size:22px;font-weight:900;color:#1e293b;margin:0">SuperKids Preschool</h1>
+          <p style="color:#64748b;font-size:13px;margin:4px 0 0">School Management Portal</p>
         </div>
 
         <div style="display:flex;gap:6px;background:#f1f5f9;padding:5px;border-radius:12px;margin-bottom:24px">
@@ -291,7 +305,7 @@ function renderLogin() {
         </button>
 
         <p style="text-align:center;margin-top:20px;font-size:12px;color:#94a3b8">
-          EduTrack School Management System v3.0
+          SuperKids Preschool Management System v3.0
         </p>
       </div>
     </div>`;
