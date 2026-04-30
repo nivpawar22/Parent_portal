@@ -1,408 +1,406 @@
-// ════════════════════════════════════════════════════
-//  EduTrack  –  Shared Data Layer  (localStorage)
-// ════════════════════════════════════════════════════
+// ============================================================
+// EduTrack - Central Data Store
+// Roles: superadmin | subadmin (class teacher) | parent
+// ============================================================
 
-const DB = {
-  // ── keys ──────────────────────────────────────────
-  KEYS: {
-    students:      'et_students',
-    parents:       'et_parents',
-    grades:        'et_grades',
-    attendance:    'et_attendance',
-    growth:        'et_growth',
-    activities:    'et_activities',
-    announcements: 'et_announcements',
-    classes:       'et_classes',
-    session:       'et_session',
-  },
+const DB = (() => {
+  const STORE_KEY = 'edutrack_v3';
 
-  // ── helpers ───────────────────────────────────────
-  uid() { return 'id_' + Date.now().toString(36) + Math.random().toString(36).substr(2,5); },
-  today() { return new Date().toISOString().split('T')[0]; },
-  fmt(d) {
-    if (!d) return '—';
-    return new Date(d).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
-  },
-  fmtShort(d) {
-    if (!d) return '—';
-    return new Date(d).toLocaleDateString('en-US', { month:'short', day:'numeric' });
-  },
-  get(key)      { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch(e){ return null; } },
-  set(key, val) { localStorage.setItem(key, JSON.stringify(val)); },
-
-  // ── getters ───────────────────────────────────────
-  getStudents()      { return this.get(this.KEYS.students)      || []; },
-  getParents()       { return this.get(this.KEYS.parents)       || []; },
-  getGrades()        { return this.get(this.KEYS.grades)        || []; },
-  getAttendance()    { return this.get(this.KEYS.attendance)    || []; },
-  getGrowth()        { return this.get(this.KEYS.growth)        || []; },
-  getActivities()    { return this.get(this.KEYS.activities)    || []; },
-  getAnnouncements() { return this.get(this.KEYS.announcements) || []; },
-  getClasses()       { return this.get(this.KEYS.classes)       || []; },
-  getSession()       { return this.get(this.KEYS.session)       || null; },
-
-  // ── setters ───────────────────────────────────────
-  saveStudents(v)      { this.set(this.KEYS.students, v); },
-  saveParents(v)       { this.set(this.KEYS.parents, v); },
-  saveGrades(v)        { this.set(this.KEYS.grades, v); },
-  saveAttendance(v)    { this.set(this.KEYS.attendance, v); },
-  saveGrowth(v)        { this.set(this.KEYS.growth, v); },
-  saveActivities(v)    { this.set(this.KEYS.activities, v); },
-  saveAnnouncements(v) { this.set(this.KEYS.announcements, v); },
-  saveClasses(v)       { this.set(this.KEYS.classes, v); },
-  saveSession(v)       { this.set(this.KEYS.session, v); },
-
-  // ── student helpers ───────────────────────────────
-  getStudent(id)    { return this.getStudents().find(s => s.id === id) || null; },
-  getStudentsByClass(cls) { return this.getStudents().filter(s => s.classId === cls); },
-
-  // ── grade helpers ─────────────────────────────────
-  getStudentGrades(studentId) { return this.getGrades().filter(g => g.studentId === studentId); },
-  gradeAvg(grades) {
-    if (!grades.length) return 0;
-    return Math.round(grades.reduce((a,g) => a + g.score, 0) / grades.length);
-  },
-  scoreToLetter(s) {
-    if (s >= 90) return 'A';
-    if (s >= 80) return 'B';
-    if (s >= 70) return 'C';
-    if (s >= 60) return 'D';
-    return 'F';
-  },
-  gradeColor(s) {
-    if (s >= 90) return '#16a34a';
-    if (s >= 80) return '#2563eb';
-    if (s >= 70) return '#d97706';
-    if (s >= 60) return '#dc2626';
-    return '#9d174d';
-  },
-
-  // ── attendance helpers ────────────────────────────
-  getStudentAttendance(studentId) { return this.getAttendance().filter(a => a.studentId === studentId); },
-  attSummary(records) {
-    const present = records.filter(r => r.status === 'present').length;
-    const absent  = records.filter(r => r.status === 'absent').length;
-    const late    = records.filter(r => r.status === 'late').length;
-    const total   = present + absent + late;
-    const pct     = total ? Math.round(present / total * 100) : 0;
-    return { present, absent, late, total, pct };
-  },
-
-  // ── growth helpers ────────────────────────────────
-  getStudentGrowth(studentId) {
-    return this.getGrowth()
-      .filter(g => g.studentId === studentId)
-      .sort((a,b) => new Date(a.date) - new Date(b.date));
-  },
-  bmi(h, w) {
-    if (!h || !w) return null;
-    return (w / Math.pow(h/100, 2)).toFixed(1);
-  },
-  bmiLabel(b) {
-    const v = parseFloat(b);
-    if (v < 14)  return { label:'Underweight', color:'#2563eb' };
-    if (v < 18)  return { label:'Healthy',     color:'#16a34a' };
-    if (v < 22)  return { label:'Overweight',  color:'#d97706' };
-    return            { label:'Obese',         color:'#dc2626' };
-  },
-
-  // ── parent helpers ────────────────────────────────
-  getParentByUsername(u) { return this.getParents().find(p => p.username === u) || null; },
-  getParentStudents(parentId) {
-    return this.getStudents().filter(s => s.parentId === parentId);
-  },
-
-  // ── activities ────────────────────────────────────
-  getStudentActivities(studentId) { return this.getActivities().filter(a => a.studentId === studentId); },
-
-  // ── announcements ─────────────────────────────────
-  getActiveAnnouncements() {
-    return this.getAnnouncements().filter(a => a.active)
-      .sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
-  },
-
-  // ── Seed demo data ────────────────────────────────
-  seed() {
-    if (this.get('et_seeded')) return;
-
-    // Classes
-    const classes = [
-      { id:'cls1', name:'Grade 3 – Maple',  teacher:'Ms. Wilson',  section:'A' },
-      { id:'cls2', name:'Grade 4 – Oak',    teacher:'Mr. Johnson', section:'B' },
-      { id:'cls3', name:'Grade 5 – Pine',   teacher:'Ms. Davis',   section:'A' },
-    ];
-    this.saveClasses(classes);
-
-    // Parents
-    const parents = [
-      { id:'p1', name:'Robert & Mary Johnson', username:'parent1', password:'parent123',
-        email:'johnson@email.com', phone:'555-0101', role:'parent' },
-      { id:'p2', name:'David & Sarah Williams', username:'parent2', password:'parent123',
-        email:'williams@email.com', phone:'555-0102', role:'parent' },
-      { id:'p3', name:'James & Emma Brown', username:'parent3', password:'parent123',
-        email:'brown@email.com', phone:'555-0103', role:'parent' },
-      { id:'p4', name:'Michael & Linda Davis', username:'parent4', password:'parent123',
-        email:'davis@email.com', phone:'555-0104', role:'parent' },
-    ];
-    this.saveParents(parents);
-
-    // Students
-    const students = [
-      { id:'s1', name:'Emma Johnson',   rollNo:'001', classId:'cls1', parentId:'p1',
-        dob:'2015-03-12', gender:'Female', bloodGroup:'O+', color:'pink',
-        address:'123 Maple St', emergencyContact:'555-0101', joinDate:'2022-06-01', photo:'' },
-      { id:'s2', name:'Liam Johnson',   rollNo:'002', classId:'cls2', parentId:'p1',
-        dob:'2013-07-22', gender:'Male',   bloodGroup:'A+', color:'blue',
-        address:'123 Maple St', emergencyContact:'555-0101', joinDate:'2022-06-01', photo:'' },
-      { id:'s3', name:'Sophia Williams',rollNo:'003', classId:'cls1', parentId:'p2',
-        dob:'2015-11-05', gender:'Female', bloodGroup:'B+', color:'purple',
-        address:'456 Oak Ave', emergencyContact:'555-0102', joinDate:'2022-06-01', photo:'' },
-      { id:'s4', name:'Noah Williams',  rollNo:'004', classId:'cls3', parentId:'p2',
-        dob:'2012-09-18', gender:'Male',   bloodGroup:'AB+', color:'green',
-        address:'456 Oak Ave', emergencyContact:'555-0102', joinDate:'2022-06-01', photo:'' },
-      { id:'s5', name:'Olivia Brown',   rollNo:'005', classId:'cls2', parentId:'p3',
-        dob:'2013-01-30', gender:'Female', bloodGroup:'O-', color:'orange',
-        address:'789 Pine Rd', emergencyContact:'555-0103', joinDate:'2023-06-01', photo:'' },
-      { id:'s6', name:'Ethan Davis',    rollNo:'006', classId:'cls3', parentId:'p4',
-        dob:'2012-05-14', gender:'Male',   bloodGroup:'A-', color:'teal',
-        address:'321 Elm St', emergencyContact:'555-0104', joinDate:'2023-06-01', photo:'' },
-    ];
-    this.saveStudents(students);
-
-    // Grades
-    const subjects = ['Mathematics','English','Science','Social Studies','Art','Physical Ed'];
-    const terms    = ['Term 1','Term 2','Term 3'];
-    const comments = [
-      'Excellent work! Keep it up.', 'Good effort, room to improve.',
-      'Needs more practice.', 'Outstanding performance!',
-      'Very creative and engaged.', 'Consistent and hardworking.',
-    ];
-    const grades = [];
-    students.forEach(st => {
-      subjects.forEach(sub => {
-        terms.forEach(term => {
-          const score = Math.floor(Math.random() * 38) + 62;
-          grades.push({
-            id: this.uid(), studentId: st.id, subject: sub, score,
-            term, comment: comments[Math.floor(Math.random()*comments.length)],
-            date: '2024-03-15', createdAt: new Date().toISOString(),
-          });
-        });
-      });
-    });
-    this.saveGrades(grades);
-
-    // Attendance – last 30 school days
-    const attendance = [];
-    const statuses   = ['present','present','present','present','absent','late'];
-    students.forEach(st => {
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(); d.setDate(d.getDate() - i);
-        if (d.getDay() === 0 || d.getDay() === 6) continue;
-        attendance.push({
-          id: this.uid(), studentId: st.id,
-          date: d.toISOString().split('T')[0],
-          status: statuses[Math.floor(Math.random()*statuses.length)],
-          note: '',
-        });
+  const defaults = {
+    meta: { version: 3, schoolName: 'EduTrack Academy', schoolPhone: '+1-800-EDUTRACK' },
+    users: [
+      {
+        id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
+        username: 'superadmin', password: 'admin123', phone: '+1-555-0100',
+        avatar: '#6366f1', active: true, deleted: false, createdAt: '2024-01-01'
+      },
+      {
+        id: 'u2', role: 'subadmin', name: 'Mr. James Carter', email: 'jcarter@school.edu',
+        username: 'subadmin1', password: 'teacher123', phone: '+1-555-0201',
+        avatar: '#10b981', active: true, deleted: false, createdAt: '2024-01-10',
+        assignedClass: 'cls1',
+        permissions: { students: true, attendance: true, grades: true, growth: true, activities: true, syllabus: true, announcements: true, leaves: true }
+      },
+      {
+        id: 'u3', role: 'subadmin', name: 'Ms. Emily Rodriguez', email: 'erodriguez@school.edu',
+        username: 'subadmin2', password: 'teacher123', phone: '+1-555-0202',
+        avatar: '#f59e0b', active: true, deleted: false, createdAt: '2024-01-12',
+        assignedClass: 'cls2',
+        permissions: { students: true, attendance: true, grades: true, growth: true, activities: true, syllabus: true, announcements: true, leaves: true }
+      },
+      {
+        id: 'u4', role: 'subadmin', name: 'Mr. David Kim', email: 'dkim@school.edu',
+        username: 'subadmin3', password: 'teacher123', phone: '+1-555-0203',
+        avatar: '#ef4444', active: false, deleted: false, createdAt: '2024-02-01',
+        assignedClass: 'cls3',
+        permissions: { students: true, attendance: true, grades: false, growth: true, activities: true, syllabus: false, announcements: false, leaves: true }
+      },
+      {
+        id: 'p1', role: 'parent', name: 'Robert Johnson', email: 'rjohnson@email.com',
+        username: 'parent1', password: 'parent123', phone: '+1-555-0301',
+        avatar: '#8b5cf6', active: true, deleted: false, createdAt: '2024-01-15',
+        childIds: ['s1', 's2']
+      },
+      {
+        id: 'p2', role: 'parent', name: 'Maria Williams', email: 'mwilliams@email.com',
+        username: 'parent2', password: 'parent123', phone: '+1-555-0302',
+        avatar: '#06b6d4', active: true, deleted: false, createdAt: '2024-01-16',
+        childIds: ['s3']
+      },
+      {
+        id: 'p3', role: 'parent', name: 'Thomas Brown', email: 'tbrown@email.com',
+        username: 'parent3', password: 'parent123', phone: '+1-555-0303',
+        avatar: '#84cc16', active: true, deleted: false, createdAt: '2024-02-05',
+        childIds: ['s4', 's5']
       }
-    });
-    this.saveAttendance(attendance);
-
-    // Growth records
-    const growth = [];
-    const growthBase = { s1:[120,25], s2:[132,30], s3:[118,23], s4:[140,36], s5:[128,28], s6:[138,34] };
-    students.forEach(st => {
-      const base = growthBase[st.id] || [120,25];
-      [
-        { date:'2023-01-10', dh:0,   dw:0   },
-        { date:'2023-06-15', dh:2.5, dw:1   },
-        { date:'2023-12-20', dh:2.5, dw:1   },
-        { date:'2024-06-10', dh:3,   dw:1.5 },
-      ].forEach(r => {
-        base[0] += r.dh; base[1] += r.dw;
-        growth.push({
-          id: this.uid(), studentId: st.id,
-          date: r.date,
-          height: parseFloat(base[0].toFixed(1)),
-          weight: parseFloat(base[1].toFixed(1)),
-          note: 'Routine check',
-          createdAt: new Date().toISOString(),
-        });
-      });
-    });
-    this.saveGrowth(growth);
-
-    // Activities
-    const allActivities = [
-      { name:'Swimming',     type:'Sports',   schedule:'Mon/Wed 3pm',  coach:'Coach Ryan'  },
-      { name:'Chess Club',   type:'Academic', schedule:'Tue 2pm',      coach:'Mr. Kumar'   },
-      { name:'Piano',        type:'Arts',     schedule:'Thu 4pm',      coach:'Ms. Chen'    },
-      { name:'Football',     type:'Sports',   schedule:'Fri 3pm',      coach:'Coach Mike'  },
-      { name:'Art Club',     type:'Arts',     schedule:'Wed 2pm',      coach:'Ms. Lopez'   },
-      { name:'Science Club', type:'Academic', schedule:'Mon 2pm',      coach:'Mr. Singh'   },
-    ];
-    const activities = [];
-    students.forEach((st, si) => {
-      const picks = allActivities.filter((_, ai) => (si + ai) % 3 !== 0);
-      picks.slice(0,3).forEach(a => {
-        activities.push({ id: this.uid(), studentId: st.id, ...a, joinDate:'2024-01-10' });
-      });
-    });
-    this.saveActivities(activities);
-
-    // Announcements
-    this.saveAnnouncements([
-      { id:this.uid(), title:'Annual Sports Day', body:'Sports Day will be held on May 15th. All students must participate.',
-        type:'Event', active:true, createdAt: new Date().toISOString() },
-      { id:this.uid(), title:'Parent-Teacher Meeting', body:'PTM scheduled for April 28th, 9am–1pm. Attendance is mandatory.',
-        type:'Meeting', active:true, createdAt: new Date().toISOString() },
-      { id:this.uid(), title:'Term 3 Exams Schedule', body:'Term 3 exams start June 1st. Timetable shared via email.',
-        type:'Academic', active:true, createdAt: new Date().toISOString() },
-    ]);
-
-    this.set('et_seeded', true);
-  },
-};
-
-// ── Auth ──────────────────────────────────────────────────────────────────────
-const AUTH = {
-  ADMIN: { username:'admin', password:'admin123', name:'School Administrator', role:'admin' },
-
-  login(username, password) {
-    // Admin check
-    if (username === this.ADMIN.username && password === this.ADMIN.password) {
-      const session = { ...this.ADMIN, loginTime: new Date().toISOString() };
-      DB.saveSession(session);
-      return { ok:true, role:'admin', session };
-    }
-    // Parent check
-    const parent = DB.getParentByUsername(username);
-    if (parent && parent.password === password) {
-      const session = { ...parent, loginTime: new Date().toISOString() };
-      DB.saveSession(session);
-      return { ok:true, role:'parent', session };
-    }
-    return { ok:false, error:'Invalid username or password.' };
-  },
-
-  logout() { DB.saveSession(null); },
-  current() { return DB.getSession(); },
-  isAdmin() { const s = this.current(); return s && s.role === 'admin'; },
-  isParent() { const s = this.current(); return s && s.role === 'parent'; },
-};
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-function showToast(msg, type='success') {
-  let c = document.getElementById('toast-container');
-  if (!c) { c = document.createElement('div'); c.id='toast-container'; document.body.appendChild(c); }
-  const t = document.createElement('div');
-  t.className = `toast toast-${type}`;
-  t.innerHTML = `<i class="fas fa-${type==='success'?'check-circle':type==='error'?'times-circle':'info-circle'} mr-2"></i>${msg}`;
-  c.appendChild(t);
-  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 3000);
-}
-
-// ── Chart helpers ─────────────────────────────────────────────────────────────
-const CHARTS = {};
-function destroyChart(id) { if (CHARTS[id]) { try { CHARTS[id].destroy(); } catch(e){} delete CHARTS[id]; } }
-function makeLineChart(id, labels, datasets) {
-  destroyChart(id);
-  const ctx = document.getElementById(id);
-  if (!ctx) return;
-  CHARTS[id] = new Chart(ctx, {
-    type: 'line',
-    data: { labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { position:'bottom', labels:{ font:{size:12}, boxWidth:12 } } },
-      scales: {
-        y: { ticks:{ font:{size:11} }, grid:{ color:'#f1f5f9' } },
-        x: { ticks:{ font:{size:10}, maxRotation:40 }, grid:{ display:false } },
+    ],
+    classes: [
+      { id: 'cls1', name: 'Grade 5-A', grade: '5', section: 'A', teacherId: 'u2', capacity: 30, subjects: ['Mathematics', 'English', 'Science', 'Social Studies', 'Art', 'Physical Education'] },
+      { id: 'cls2', name: 'Grade 6-B', grade: '6', section: 'B', teacherId: 'u3', capacity: 30, subjects: ['Mathematics', 'English', 'Science', 'Social Studies', 'History', 'Geography', 'Physical Education'] },
+      { id: 'cls3', name: 'Grade 4-C', grade: '4', section: 'C', teacherId: 'u4', capacity: 25, subjects: ['Mathematics', 'English', 'Science', 'Social Studies', 'Art', 'Music'] },
+    ],
+    students: [
+      { id: 's1', name: 'Emma Johnson', rollNo: 'G5A-001', classId: 'cls1', dob: '2013-04-15', gender: 'Female', parentId: 'p1', photo: null, address: '123 Main St', bloodGroup: 'A+', deleted: false, joinDate: '2024-01-10' },
+      { id: 's2', name: 'Ethan Johnson', rollNo: 'G5A-002', classId: 'cls1', dob: '2015-08-22', gender: 'Male', parentId: 'p1', photo: null, address: '123 Main St', bloodGroup: 'O+', deleted: false, joinDate: '2024-01-10' },
+      { id: 's3', name: 'Sofia Williams', rollNo: 'G6B-001', classId: 'cls2', dob: '2012-11-30', gender: 'Female', parentId: 'p2', photo: null, address: '456 Oak Ave', bloodGroup: 'B+', deleted: false, joinDate: '2024-01-10' },
+      { id: 's4', name: 'Liam Brown', rollNo: 'G5A-003', classId: 'cls1', dob: '2013-06-18', gender: 'Male', parentId: 'p3', photo: null, address: '789 Pine Rd', bloodGroup: 'AB+', deleted: false, joinDate: '2024-01-15' },
+      { id: 's5', name: 'Olivia Brown', rollNo: 'G4C-001', classId: 'cls3', dob: '2014-09-05', gender: 'Female', parentId: 'p3', photo: null, address: '789 Pine Rd', bloodGroup: 'A-', deleted: false, joinDate: '2024-01-15' },
+    ],
+    grades: [
+      { id: 'g1', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 92, maxScore: 100, grade: 'A', teacherComment: 'Excellent problem solver', date: '2024-03-15' },
+      { id: 'g2', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English', score: 88, maxScore: 100, grade: 'B+', teacherComment: 'Great reader, improve writing', date: '2024-03-15' },
+      { id: 'g3', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Science', score: 95, maxScore: 100, grade: 'A+', teacherComment: 'Outstanding curiosity', date: '2024-03-15' },
+      { id: 'g4', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Social Studies', score: 78, maxScore: 100, grade: 'B', teacherComment: 'Good participation', date: '2024-03-15' },
+      { id: 'g5', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Art', score: 85, maxScore: 100, grade: 'B+', teacherComment: 'Creative talent', date: '2024-03-15' },
+      { id: 'g6', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Physical Education', score: 90, maxScore: 100, grade: 'A', teacherComment: 'Active and sporty', date: '2024-03-15' },
+      { id: 'g7', studentId: 's2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 75, maxScore: 100, grade: 'B', teacherComment: 'Needs practice on fractions', date: '2024-03-15' },
+      { id: 'g8', studentId: 's2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English', score: 80, maxScore: 100, grade: 'B+', teacherComment: 'Good storytelling skills', date: '2024-03-15' },
+      { id: 'g9', studentId: 's3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 98, maxScore: 100, grade: 'A+', teacherComment: 'Top of the class!', date: '2024-03-15' },
+      { id: 'g10', studentId: 's3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Science', score: 94, maxScore: 100, grade: 'A', teacherComment: 'Very analytical', date: '2024-03-15' },
+      { id: 'g11', studentId: 's4', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 70, maxScore: 100, grade: 'B-', teacherComment: 'Shows improvement', date: '2024-03-15' },
+      { id: 'g12', studentId: 's5', classId: 'cls3', term: 'Term 1', year: '2024', subject: 'Art', score: 96, maxScore: 100, grade: 'A+', teacherComment: 'Exceptional artistic talent', date: '2024-03-15' },
+    ],
+    attendance: [
+      { id: 'a1', studentId: 's1', classId: 'cls1', date: '2024-04-01', status: 'present', markedBy: 'u2' },
+      { id: 'a2', studentId: 's1', classId: 'cls1', date: '2024-04-02', status: 'present', markedBy: 'u2' },
+      { id: 'a3', studentId: 's1', classId: 'cls1', date: '2024-04-03', status: 'absent', markedBy: 'u2' },
+      { id: 'a4', studentId: 's1', classId: 'cls1', date: '2024-04-04', status: 'present', markedBy: 'u2' },
+      { id: 'a5', studentId: 's1', classId: 'cls1', date: '2024-04-05', status: 'late', markedBy: 'u2' },
+      { id: 'a6', studentId: 's2', classId: 'cls1', date: '2024-04-01', status: 'present', markedBy: 'u2' },
+      { id: 'a7', studentId: 's2', classId: 'cls1', date: '2024-04-02', status: 'absent', markedBy: 'u2' },
+      { id: 'a8', studentId: 's3', classId: 'cls2', date: '2024-04-01', status: 'present', markedBy: 'u3' },
+      { id: 'a9', studentId: 's4', classId: 'cls1', date: '2024-04-01', status: 'present', markedBy: 'u2' },
+      { id: 'a10', studentId: 's5', classId: 'cls3', date: '2024-04-01', status: 'present', markedBy: 'u4' },
+    ],
+    growth: [
+      { id: 'gr1', studentId: 's1', date: '2024-01-10', height: 142, weight: 36, bmi: 17.9, recordedBy: 'u2' },
+      { id: 'gr2', studentId: 's1', date: '2024-04-10', height: 143, weight: 37, bmi: 18.1, recordedBy: 'u2' },
+      { id: 'gr3', studentId: 's2', date: '2024-01-10', height: 115, weight: 22, bmi: 16.6, recordedBy: 'u2' },
+      { id: 'gr4', studentId: 's3', date: '2024-01-10', height: 155, weight: 45, bmi: 18.7, recordedBy: 'u3' },
+      { id: 'gr5', studentId: 's4', date: '2024-01-15', height: 138, weight: 34, bmi: 17.8, recordedBy: 'u2' },
+      { id: 'gr6', studentId: 's5', date: '2024-01-15', height: 126, weight: 27, bmi: 17.0, recordedBy: 'u4' },
+    ],
+    activities: [
+      { id: 'act1', name: 'Football Team', classId: 'cls1', day: 'Monday', time: '3:00 PM', studentIds: ['s1', 's4'], instructor: 'Coach Wilson' },
+      { id: 'act2', name: 'Art Club', classId: null, day: 'Wednesday', time: '3:30 PM', studentIds: ['s1', 's5'], instructor: 'Ms. Turner' },
+      { id: 'act3', name: 'Math Olympiad', classId: 'cls2', day: 'Thursday', time: '2:00 PM', studentIds: ['s3'], instructor: 'Ms. Rodriguez' },
+      { id: 'act4', name: 'Science Club', classId: null, day: 'Tuesday', time: '3:00 PM', studentIds: ['s1', 's3'], instructor: 'Mr. Carter' },
+    ],
+    syllabus: [
+      {
+        id: 'syl1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics',
+        topics: [
+          { id: 't1', title: 'Fractions & Decimals', weeks: '1-3', status: 'completed', description: 'Understanding fractions, decimals and their operations' },
+          { id: 't2', title: 'Geometry Basics', weeks: '4-6', status: 'completed', description: 'Shapes, angles, perimeter and area' },
+          { id: 't3', title: 'Statistics & Data', weeks: '7-9', status: 'in_progress', description: 'Bar charts, pie charts and data interpretation' },
+          { id: 't4', title: 'Algebra Introduction', weeks: '10-12', status: 'pending', description: 'Variables, expressions and simple equations' },
+        ]
       },
-    },
-  });
-}
-function makeBarChart(id, labels, data, color='#6366f1') {
-  destroyChart(id);
-  const ctx = document.getElementById(id);
-  if (!ctx) return;
-  CHARTS[id] = new Chart(ctx, {
-    type: 'bar',
-    data: { labels, datasets:[{ data, backgroundColor: color+'cc', borderRadius:6 }] },
-    options: {
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false} },
-      scales:{
-        y:{ beginAtZero:true, max:100, ticks:{font:{size:11}}, grid:{color:'#f1f5f9'} },
-        x:{ ticks:{font:{size:10}}, grid:{display:false} },
+      {
+        id: 'syl2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English',
+        topics: [
+          { id: 't5', title: 'Reading Comprehension', weeks: '1-4', status: 'completed', description: 'Passages, inference and vocabulary' },
+          { id: 't6', title: 'Creative Writing', weeks: '5-8', status: 'in_progress', description: 'Story writing, descriptive writing and poetry' },
+          { id: 't7', title: 'Grammar & Punctuation', weeks: '9-12', status: 'pending', description: 'Tenses, clauses and punctuation rules' },
+        ]
       },
-    },
-  });
-}
-function makeDoughnutChart(id, labels, data, colors) {
-  destroyChart(id);
-  const ctx = document.getElementById(id);
-  if (!ctx) return;
-  CHARTS[id] = new Chart(ctx, {
-    type: 'doughnut',
-    data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:0, hoverOffset:4 }] },
-    options: {
-      responsive:true, maintainAspectRatio:false, cutout:'70%',
-      plugins:{ legend:{ position:'bottom', labels:{ font:{size:11}, boxWidth:10 } } },
-    },
-  });
-}
-function makeRadarChart(id, labels, data) {
-  destroyChart(id);
-  const ctx = document.getElementById(id);
-  if (!ctx) return;
-  CHARTS[id] = new Chart(ctx, {
-    type: 'radar',
-    data: { labels, datasets:[{ label:'Score', data, backgroundColor:'rgba(99,102,241,.15)',
-      borderColor:'#6366f1', pointBackgroundColor:'#6366f1', pointRadius:4 }] },
-    options: {
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false} },
-      scales:{ r:{ beginAtZero:false, min:40, max:100,
-        ticks:{ stepSize:20, font:{size:9} },
-        pointLabels:{ font:{size:10} } } },
-    },
-  });
-}
+      {
+        id: 'syl3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Mathematics',
+        topics: [
+          { id: 't8', title: 'Ratios & Proportions', weeks: '1-3', status: 'completed', description: 'Ratios, rates and proportional reasoning' },
+          { id: 't9', title: 'Linear Equations', weeks: '4-7', status: 'completed', description: 'Solving one and two-variable equations' },
+          { id: 't10', title: 'Geometry & Measurement', weeks: '8-12', status: 'in_progress', description: 'Area, volume and coordinate geometry' },
+        ]
+      }
+    ],
+    leaves: [
+      { id: 'l1', studentId: 's1', parentId: 'p1', fromDate: '2024-04-10', toDate: '2024-04-11', reason: 'Medical appointment - follow-up visit', status: 'approved', appliedOn: '2024-04-08', reviewedBy: 'u2', reviewNote: 'Approved. Get well soon!' },
+      { id: 'l2', studentId: 's3', parentId: 'p2', fromDate: '2024-04-15', toDate: '2024-04-15', reason: 'Family wedding ceremony', status: 'pending', appliedOn: '2024-04-12', reviewedBy: null, reviewNote: '' },
+      { id: 'l3', studentId: 's4', parentId: 'p3', fromDate: '2024-03-20', toDate: '2024-03-22', reason: 'Fever and cold', status: 'approved', appliedOn: '2024-03-19', reviewedBy: 'u2', reviewNote: 'Approved. Rest well.' },
+    ],
+    announcements: [
+      { id: 'ann1', title: 'Parent-Teacher Meeting', body: 'The PTM is scheduled for April 20th, 2024 from 9 AM to 1 PM. All parents are requested to attend.', postedBy: 'u1', targetRole: 'all', date: '2024-04-05', classId: null },
+      { id: 'ann2', title: 'Sports Day Registration Open', body: 'Annual Sports Day is on May 5th. Register your child by April 25th with their class teacher.', postedBy: 'u2', targetRole: 'parent', date: '2024-04-10', classId: 'cls1' },
+      { id: 'ann3', title: 'Term 2 Exam Schedule', body: 'Term 2 examinations will begin from May 15th. Detailed schedule attached to your email.', postedBy: 'u1', targetRole: 'all', date: '2024-04-12', classId: null },
+    ],
+    messages: [
+      { id: 'm1', from: 'p1', to: 'u2', studentId: 's1', text: 'Hello Mr. Carter, Emma was feeling unwell today. Will she miss the test tomorrow?', time: '2024-04-08 10:30', read: true, type: 'inapp' },
+      { id: 'm2', from: 'u2', to: 'p1', studentId: 's1', text: 'Dear Mr. Johnson, no worries. Emma can take the makeup test on Friday. Please ensure she rests well.', time: '2024-04-08 11:15', read: true, type: 'inapp' },
+    ],
+    activityLog: []
+  };
 
-// ── Misc UI helpers ───────────────────────────────────────────────────────────
-function avatarColors() {
-  return ['av-purple','av-pink','av-blue','av-green','av-orange','av-red','av-teal','av-indigo'];
-}
-function pickColor(name) {
-  const c = avatarColors();
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash<<5)-hash);
-  return c[Math.abs(hash) % c.length];
-}
-function initials(name) {
-  return (name||'?').split(' ').map(w=>w[0]).join('').substr(0,2).toUpperCase();
-}
-function avatarHTML(name, size=36, colorClass='') {
-  const cls = colorClass || pickColor(name);
-  return `<div class="avatar ${cls}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.38)}px">${initials(name)}</div>`;
-}
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Merge: keep saved data but ensure all default keys exist
+        const merged = Object.assign({}, defaults, parsed);
+        return merged;
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(defaults));
+  }
 
-// ── Modal helpers ─────────────────────────────────────────────────────────────
-function openModal(id)  { const m=document.getElementById(id); if(m) m.classList.remove('hidden'); }
-function closeModal(id) { const m=document.getElementById(id); if(m) m.classList.add('hidden'); }
-function buildModal(id, title, bodyHTML, footerHTML='', maxW='max-w-lg') {
-  let m = document.getElementById(id);
-  if (!m) { m = document.createElement('div'); m.id = id; m.className='modal-overlay hidden'; document.body.appendChild(m); }
-  m.innerHTML = `<div class="modal-box ${maxW}">
-    <div class="modal-header">
-      <h2>${title}</h2>
-      <button class="modal-close" onclick="closeModal('${id}')"><i class="fas fa-times"></i></button>
-    </div>
-    <div class="modal-body">${bodyHTML}</div>
-    ${footerHTML ? `<div class="modal-footer">${footerHTML}</div>` : ''}
-  </div>`;
-  m.addEventListener('click', e => { if(e.target===m) closeModal(id); });
-  return m;
-}
+  function save(data) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    } catch (e) {
+      console.error('Save failed:', e);
+    }
+  }
+
+  function reset() {
+    localStorage.removeItem(STORE_KEY);
+    return JSON.parse(JSON.stringify(defaults));
+  }
+
+  let _data = load();
+
+  function get() { return _data; }
+
+  function commit() { save(_data); }
+
+  function genId(prefix) {
+    return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  // ---- User helpers ----
+  function findUser(username, password) {
+    return _data.users.find(u => u.username === username && u.password === password && !u.deleted && u.active);
+  }
+
+  function getUser(id) {
+    return _data.users.find(u => u.id === id);
+  }
+
+  function getSubAdmins() {
+    return _data.users.filter(u => u.role === 'subadmin' && !u.deleted);
+  }
+
+  function getParents() {
+    return _data.users.filter(u => u.role === 'parent' && !u.deleted);
+  }
+
+  // ---- Class helpers ----
+  function getClass(id) {
+    return _data.classes.find(c => c.id === id);
+  }
+
+  function getClassTeacher(classId) {
+    const cls = getClass(classId);
+    if (!cls) return null;
+    return getUser(cls.teacherId);
+  }
+
+  // ---- Student helpers ----
+  function getStudents(classId = null) {
+    return _data.students.filter(s => !s.deleted && (classId ? s.classId === classId : true));
+  }
+
+  function getStudent(id) {
+    return _data.students.find(s => s.id === id && !s.deleted);
+  }
+
+  function getStudentsByParent(parentId) {
+    const parent = getUser(parentId);
+    if (!parent || !parent.childIds) return [];
+    return _data.students.filter(s => parent.childIds.includes(s.id) && !s.deleted);
+  }
+
+  // ---- Grade helpers ----
+  function getGrades(studentId, term = null, year = null) {
+    return _data.grades.filter(g =>
+      g.studentId === studentId &&
+      (term ? g.term === term : true) &&
+      (year ? g.year === year : true)
+    );
+  }
+
+  function getClassGrades(classId, term = null) {
+    const studentIds = getStudents(classId).map(s => s.id);
+    return _data.grades.filter(g =>
+      studentIds.includes(g.studentId) &&
+      (term ? g.term === term : true)
+    );
+  }
+
+  // ---- Attendance helpers ----
+  function getAttendance(studentId, month = null) {
+    return _data.attendance.filter(a =>
+      a.studentId === studentId &&
+      (month ? a.date.startsWith(month) : true)
+    );
+  }
+
+  function getAttendanceByClass(classId, date) {
+    const studentIds = getStudents(classId).map(s => s.id);
+    return _data.attendance.filter(a => studentIds.includes(a.studentId) && a.date === date);
+  }
+
+  // ---- Growth helpers ----
+  function getGrowth(studentId) {
+    return _data.growth.filter(g => g.studentId === studentId).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // ---- Leave helpers ----
+  function getLeaves(studentId = null, parentId = null, classId = null) {
+    return _data.leaves.filter(l => {
+      if (studentId && l.studentId !== studentId) return false;
+      if (parentId && l.parentId !== parentId) return false;
+      if (classId) {
+        const stu = getStudent(l.studentId);
+        if (!stu || stu.classId !== classId) return false;
+      }
+      return true;
+    });
+  }
+
+  // ---- Syllabus helpers ----
+  function getSyllabus(classId, term = null) {
+    return _data.syllabus.filter(s =>
+      s.classId === classId &&
+      (term ? s.term === term : true)
+    );
+  }
+
+  // ---- Announcement helpers ----
+  function getAnnouncements(classId = null, role = null) {
+    return _data.announcements.filter(a => {
+      if (classId && a.classId && a.classId !== classId) return false;
+      if (role && a.targetRole !== 'all' && a.targetRole !== role) return false;
+      return true;
+    }).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  // ---- Activity log ----
+  function log(userId, action, details) {
+    _data.activityLog.unshift({ id: genId('log'), userId, action, details, time: new Date().toISOString() });
+    if (_data.activityLog.length > 500) _data.activityLog.splice(400);
+    commit();
+  }
+
+  // Calc letter grade
+  function calcGrade(score, max) {
+    const pct = (score / max) * 100;
+    if (pct >= 97) return 'A+';
+    if (pct >= 93) return 'A';
+    if (pct >= 90) return 'A-';
+    if (pct >= 87) return 'B+';
+    if (pct >= 83) return 'B';
+    if (pct >= 80) return 'B-';
+    if (pct >= 77) return 'C+';
+    if (pct >= 73) return 'C';
+    if (pct >= 70) return 'C-';
+    if (pct >= 60) return 'D';
+    return 'F';
+  }
+
+  function calcBMI(height_cm, weight_kg) {
+    const h = height_cm / 100;
+    return +(weight_kg / (h * h)).toFixed(1);
+  }
+
+  function getAttendanceSummary(studentId) {
+    const records = getAttendance(studentId);
+    const present = records.filter(r => r.status === 'present').length;
+    const absent = records.filter(r => r.status === 'absent').length;
+    const late = records.filter(r => r.status === 'late').length;
+    const total = records.length;
+    return { present, absent, late, total, pct: total ? Math.round((present / total) * 100) : 0 };
+  }
+
+  return {
+    get, commit, reset, genId, log,
+    findUser, getUser, getSubAdmins, getParents,
+    getClass, getClassTeacher,
+    getStudents, getStudent, getStudentsByParent,
+    getGrades, getClassGrades,
+    getAttendance, getAttendanceByClass, getAttendanceSummary,
+    getGrowth,
+    getLeaves,
+    getSyllabus,
+    getAnnouncements,
+    calcGrade, calcBMI,
+    defaults
+  };
+})();
+
+// ============================================================
+// Session State
+// ============================================================
+const Session = (() => {
+  let _user = null;
+  let _impersonating = null; // superadmin switching to subadmin
+
+  function login(username, password) {
+    const user = DB.findUser(username, password);
+    if (!user) return null;
+    _user = user;
+    _impersonating = null;
+    DB.log(user.id, 'LOGIN', `User logged in as ${user.role}`);
+    return user;
+  }
+
+  function logout() {
+    if (_impersonating) {
+      // return to superadmin
+      const sa = _impersonating;
+      _impersonating = null;
+      _user = sa;
+      DB.log(sa.id, 'RETURN_SELF', 'Returned from impersonation');
+      return false; // don't fully logout
+    }
+    DB.log(_user.id, 'LOGOUT', 'User logged out');
+    _user = null;
+    return true; // fully logged out
+  }
+
+  function impersonate(subadminId) {
+    if (!_user || _user.role !== 'superadmin') return false;
+    const target = DB.getUser(subadminId);
+    if (!target || target.role !== 'subadmin') return false;
+    _impersonating = _user;
+    _user = target;
+    DB.log(_impersonating.id, 'IMPERSONATE', `Switched to ${target.name}`);
+    return true;
+  }
+
+  function current() { return _user; }
+  function isImpersonating() { return !!_impersonating; }
+  function originalUser() { return _impersonating; }
+
+  function hasPermission(perm) {
+    if (!_user) return false;
+    if (_user.role === 'superadmin') return true;
+    if (_user.role === 'parent') return false;
+    return _user.permissions && _user.permissions[perm];
+  }
+
+  function canDelete() {
+    return _user && _user.role === 'superadmin' && !_impersonating;
+  }
+
+  return { login, logout, impersonate, current, isImpersonating, originalUser, hasPermission, canDelete };
+})();

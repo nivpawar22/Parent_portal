@@ -11,7 +11,7 @@ app.get('/', (c) => {
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>EduTrack – School Management</title>
+  <title>EduTrack – School Management System</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml"/>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css"/>
@@ -21,10 +21,13 @@ app.get('/', (c) => {
 </head>
 <body>
   <div id="app"></div>
+
+  <!-- Load order matters: data → app router → admin panel → management → parent portal -->
   <script src="/static/data.js"></script>
-  <script src="/static/admin.js"></script>
-  <script src="/static/parent.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/admin.js"></script>
+  <script src="/static/management.js"></script>
+  <script src="/static/parent.js"></script>
 </body>
 </html>`)
 })

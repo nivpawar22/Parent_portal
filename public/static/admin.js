@@ -1,1308 +1,2047 @@
-// ════════════════════════════════════════════════════
-//  EduTrack  –  Admin Panel
-// ════════════════════════════════════════════════════
+// ============================================================
+// EduTrack - Admin / Sub-Admin Panel
+// ============================================================
 
-const Admin = {
-  currentPage: 'dashboard',
-  selectedStudentId: null,
+// ---- Dashboard ----
+function renderDashboard() {
+  const data = DB.get();
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
 
-  // ── Shell ──────────────────────────────────────────
-  render() {
-    const session = AUTH.current();
-    document.getElementById('app').innerHTML = `
-      <div class="flex h-screen overflow-hidden">
-        <!-- Sidebar -->
-        <aside class="sidebar-wrap sidebar-admin w-60 flex flex-col h-screen overflow-y-auto shrink-0 p-4 no-print" id="admin-sidebar">
-          <div class="flex items-center gap-3 mb-8 px-2 pt-2">
-            <div class="w-9 h-9 bg-indigo-500 rounded-xl flex items-center justify-center text-white font-black text-sm">ET</div>
-            <div>
-              <div class="text-white font-black text-sm">EduTrack</div>
-              <div class="text-slate-400 text-xs">Admin Panel</div>
-            </div>
+  const allStudents = DB.getStudents(myClassId);
+  const allClasses = myClassId ? [DB.getClass(myClassId)].filter(Boolean) : data.classes;
+  const pendingLeaves = data.leaves.filter(l => l.status === 'pending' && (!myClassId || (DB.getStudent(l.studentId) || {}).classId === myClassId));
+  const recentAnn = DB.getAnnouncements(myClassId).slice(0, 3);
+
+  // Attendance today
+  const today = new Date().toISOString().split('T')[0];
+  const todayAtt = data.attendance.filter(a => a.date === today && (!myClassId || (DB.getStudent(a.studentId) || {}).classId === myClassId));
+
+  const stats = [
+    { label: 'Students', value: allStudents.length, icon: 'fa-user-graduate', color: '#6366f1', bg: '#ede9fe' },
+    { label: 'Classes', value: allClasses.length, icon: 'fa-school', color: '#10b981', bg: '#d1fae5' },
+    { label: 'Pending Leaves', value: pendingLeaves.length, icon: 'fa-calendar-times', color: '#f59e0b', bg: '#fef3c7' },
+    { label: "Today's Attendance", value: todayAtt.length + ' marked', icon: 'fa-calendar-check', color: '#ef4444', bg: '#fee2e2' },
+  ];
+
+  const content = `
+    <div class="grid-4" style="margin-bottom:24px">
+      ${stats.map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg}">
+            <i class="fas ${s.icon}" style="color:${s.color}"></i>
           </div>
-          <nav class="flex-1 space-y-1">
-            <div class="nav-link active" id="nav-dashboard"   onclick="Admin.go('dashboard')">  <i class="fas fa-th-large"></i>   Dashboard</div>
-            <div class="nav-link"        id="nav-students"    onclick="Admin.go('students')">    <i class="fas fa-user-graduate"></i> Students</div>
-            <div class="nav-link"        id="nav-parents"     onclick="Admin.go('parents')">     <i class="fas fa-users"></i>       Parents</div>
-            <div class="nav-link"        id="nav-classes"     onclick="Admin.go('classes')">     <i class="fas fa-chalkboard-teacher"></i> Classes</div>
-            <div class="nav-link"        id="nav-grades"      onclick="Admin.go('grades')">      <i class="fas fa-star"></i>        Grades</div>
-            <div class="nav-link"        id="nav-attendance"  onclick="Admin.go('attendance')">  <i class="fas fa-calendar-check"></i> Attendance</div>
-            <div class="nav-link"        id="nav-growth"      onclick="Admin.go('growth')">      <i class="fas fa-chart-line"></i>  Growth</div>
-            <div class="nav-link"        id="nav-activities"  onclick="Admin.go('activities')">  <i class="fas fa-running"></i>     Activities</div>
-            <div class="nav-link"        id="nav-announcements" onclick="Admin.go('announcements')"><i class="fas fa-bullhorn"></i> Announcements</div>
-          </nav>
-          <div class="mt-4 border-t border-slate-700 pt-4 space-y-1">
-            <div class="px-2 py-2 flex items-center gap-3">
-              <div class="avatar av-indigo" style="width:32px;height:32px;font-size:12px">${initials(session.name)}</div>
-              <div><div class="text-white text-xs font-700">${session.name}</div><div class="text-slate-400 text-xs">Administrator</div></div>
-            </div>
-            <div class="nav-link text-red-400" onclick="APP.logout()"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
-          </div>
-        </aside>
-        <!-- Main -->
-        <main class="flex-1 overflow-y-auto bg-slate-50" id="admin-main">
-          <div id="admin-content" class="p-6 fade-in"></div>
-        </main>
-      </div>
-      <div id="toast-container"></div>`;
-    this.go('dashboard');
-  },
+          <div style="font-size:28px;font-weight:900;color:${s.color}">${s.value}</div>
+          <div style="font-size:13px;color:#64748b;margin-top:4px">${s.label}</div>
+        </div>`).join('')}
+    </div>
 
-  go(page) {
-    this.currentPage = page;
-    document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
-    const nav = document.getElementById('nav-' + page);
-    if (nav) nav.classList.add('active');
-    const el = document.getElementById('admin-content');
-    el.classList.remove('fade-in'); void el.offsetWidth; el.classList.add('fade-in');
-    const pages = {
-      dashboard: () => this.renderDashboard(),
-      students:  () => this.renderStudents(),
-      parents:   () => this.renderParents(),
-      classes:   () => this.renderClasses(),
-      grades:    () => this.renderGrades(),
-      attendance:() => this.renderAttendance(),
-      growth:    () => this.renderGrowth(),
-      activities:() => this.renderActivities(),
-      announcements:() => this.renderAnnouncements(),
-    };
-    if (pages[page]) pages[page](); else el.innerHTML = '<p class="text-gray-400">Coming soon.</p>';
-  },
-
-  // ════════════════════════════════════════════════
-  //  DASHBOARD
-  // ════════════════════════════════════════════════
-  renderDashboard() {
-    const students      = DB.getStudents();
-    const parents       = DB.getParents();
-    const classes       = DB.getClasses();
-    const grades        = DB.getGrades();
-    const attendance    = DB.getAttendance();
-    const announcements = DB.getActiveAnnouncements();
-
-    const totalStudents = students.length;
-    const avgScore      = DB.gradeAvg(grades);
-    const todayAtt      = attendance.filter(a => a.date === DB.today());
-    const presentToday  = todayAtt.filter(a => a.status === 'present').length;
-    const attPct        = totalStudents > 0 ? Math.round(presentToday / totalStudents * 100) : 0;
-
-    // Per-class summary
-    const classSummaries = classes.map(cls => {
-      const sts = DB.getStudentsByClass(cls.id);
-      const gds = grades.filter(g => sts.some(s => s.id === g.studentId));
-      return { ...cls, count: sts.length, avg: DB.gradeAvg(gds) };
-    });
-
-    // Recent students
-    const recent = students.slice(-5).reverse();
-
-    const el = document.getElementById('admin-content');
-    el.innerHTML = `
-      <div class="section-header">
-        <div><div class="section-title">Dashboard</div><div class="section-sub">Overview of school performance</div></div>
-        <div class="text-sm text-slate-400"><i class="far fa-calendar mr-1"></i>${DB.fmt(DB.today())}</div>
-      </div>
-
-      <!-- Stats -->
-      <div class="grid-4 mb-6">
-        ${this._statCard('fa-user-graduate','Total Students', totalStudents, 'bg-blue-50','text-blue-600')}
-        ${this._statCard('fa-users','Parents Registered', parents.length, 'bg-purple-50','text-purple-600')}
-        ${this._statCard('fa-star','Avg Score', avgScore+'%', 'bg-green-50','text-green-600')}
-        ${this._statCard('fa-calendar-check','Today Attendance', attPct+'%', 'bg-orange-50','text-orange-600')}
-      </div>
-
-      <!-- Class Summary & Attendance -->
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
-        <div class="card p-5">
-          <h3 class="font-bold text-slate-800 mb-4">Class Performance</h3>
-          <div style="height:200px"><canvas id="chart-class-perf"></canvas></div>
-        </div>
-        <div class="card p-5">
-          <h3 class="font-bold text-slate-800 mb-4">Today's Attendance</h3>
-          <div class="flex items-center gap-6">
-            <div style="height:160px;width:160px;flex-shrink:0"><canvas id="chart-att-today"></canvas></div>
-            <div class="space-y-3 flex-1">
-              ${[['Present','#16a34a',presentToday],['Absent','#dc2626',todayAtt.filter(a=>a.status==='absent').length],['Late','#d97706',todayAtt.filter(a=>a.status==='late').length],['No Record','#94a3b8',totalStudents-todayAtt.length]]
-                .map(([l,c,v])=>`<div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="att-dot" style="background:${c}"></span><span class="text-sm text-slate-600">${l}</span></div><span class="font-bold text-slate-800">${v}</span></div>`).join('')}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Recent students + Announcements -->
-      <div class="grid" style="grid-template-columns:2fr 1fr;gap:20px">
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-slate-800">Recent Students</h3>
-            <button class="btn btn-sm btn-outline" onclick="Admin.go('students')">View All</button>
-          </div>
-          <div class="table-wrap">
-            <table><thead><tr><th>Student</th><th>Class</th><th>Avg Score</th><th>Attendance</th></tr></thead>
-            <tbody>${recent.map(st => {
-              const cls = classes.find(c=>c.id===st.classId);
-              const sgr = DB.getStudentGrades(st.id);
-              const sa  = DB.attSummary(DB.getStudentAttendance(st.id));
-              const avg = DB.gradeAvg(sgr);
-              return `<tr>
-                <td><div class="flex items-center gap-3">${avatarHTML(st.name,32,`av-${st.color||'blue'}`)}<div><div class="font-600 text-slate-800 text-sm">${st.name}</div><div class="text-slate-400 text-xs">#${st.rollNo}</div></div></div></td>
-                <td><span class="text-sm">${cls?cls.name:'—'}</span></td>
-                <td><span class="badge grade-${DB.scoreToLetter(avg)}">${avg}%</span></td>
-                <td><span class="badge ${sa.pct>=85?'badge-green':sa.pct>=70?'badge-yellow':'badge-red'}">${sa.pct}%</span></td>
-              </tr>`;
-            }).join('')}</tbody></table>
-          </div>
-        </div>
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-slate-800">Announcements</h3>
-            <button class="btn btn-sm btn-outline" onclick="Admin.go('announcements')">Manage</button>
-          </div>
-          <div class="space-y-3">
-            ${announcements.slice(0,4).map(a => `
-              <div class="p-3 rounded-xl bg-slate-50">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="badge badge-blue text-xs">${a.type}</span>
-                  <span class="text-xs text-slate-400">${DB.fmtShort(a.createdAt)}</span>
-                </div>
-                <div class="font-700 text-slate-800 text-sm">${a.title}</div>
-                <div class="text-xs text-slate-500 mt-1 line-clamp-2">${a.body}</div>
-              </div>`).join('')}
-            ${!announcements.length ? '<p class="text-slate-400 text-sm">No announcements.</p>' : ''}
-          </div>
-        </div>
-      </div>`;
-
-    // Charts
-    setTimeout(() => {
-      makeBarChart('chart-class-perf',
-        classSummaries.map(c=>c.name.split('–')[0].trim()),
-        classSummaries.map(c=>c.avg));
-      const abs = todayAtt.filter(a=>a.status==='absent').length;
-      const lat = todayAtt.filter(a=>a.status==='late').length;
-      const nor = totalStudents - todayAtt.length;
-      makeDoughnutChart('chart-att-today',
-        ['Present','Absent','Late','No Record'],
-        [presentToday, abs, lat, nor],
-        ['#16a34a','#dc2626','#f59e0b','#cbd5e1']);
-    }, 80);
-  },
-
-  _statCard(icon, label, value, bg, textColor) {
-    return `<div class="stat-card">
-      <div class="flex items-center justify-between mb-3">
-        <div class="text-sm font-600 text-slate-500">${label}</div>
-        <div class="${bg} ${textColor} w-9 h-9 rounded-xl flex items-center justify-center"><i class="fas ${icon} text-sm"></i></div>
-      </div>
-      <div class="text-3xl font-black text-slate-800">${value}</div>
-    </div>`;
-  },
-
-  // ════════════════════════════════════════════════
-  //  STUDENTS
-  // ════════════════════════════════════════════════
-  renderStudents() {
-    const students = DB.getStudents();
-    const classes  = DB.getClasses();
-    const el = document.getElementById('admin-content');
-    el.innerHTML = `
-      <div class="section-header">
-        <div><div class="section-title">Students</div><div class="section-sub">${students.length} students enrolled</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddStudentModal()"><i class="fas fa-plus"></i> Add Student</button>
-      </div>
-      <!-- Filter -->
-      <div class="card p-4 mb-5 flex flex-wrap gap-3 items-center no-print">
-        <input id="stu-search" type="text" class="form-input" style="width:220px" placeholder="Search student..." oninput="Admin.filterStudents()"/>
-        <select id="stu-class-filter" class="form-select" style="width:180px" onchange="Admin.filterStudents()">
-          <option value="">All Classes</option>
-          ${classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}
-        </select>
-        <select id="stu-gender-filter" class="form-select" style="width:140px" onchange="Admin.filterStudents()">
-          <option value="">All Genders</option><option>Male</option><option>Female</option>
-        </select>
-      </div>
+    <div class="grid-2">
+      <!-- Recent Students -->
       <div class="card">
-        <div class="table-wrap">
-          <table id="students-table">
-            <thead><tr><th>Student</th><th>Roll No</th><th>Class</th><th>Gender</th><th>DOB</th><th>Parent</th><th>Avg Grade</th><th>Actions</th></tr></thead>
-            <tbody id="students-tbody"></tbody>
-          </table>
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-user-graduate" style="color:#6366f1"></i> Recent Students</div>
+          <button class="btn btn-primary btn-sm" onclick="navigate('students')">View All</button>
         </div>
-      </div>`;
-    this._renderStudentRows(students, classes);
-  },
-
-  _renderStudentRows(students, classes) {
-    const parents = DB.getParents();
-    const grades  = DB.getGrades();
-    const tbody = document.getElementById('students-tbody');
-    if (!tbody) return;
-    if (!students.length) { tbody.innerHTML = `<tr><td colspan="8" class="text-center text-slate-400 py-12">No students found.</td></tr>`; return; }
-    tbody.innerHTML = students.map(st => {
-      const cls    = classes.find(c=>c.id===st.classId);
-      const par    = parents.find(p=>p.id===st.parentId);
-      const sgr    = grades.filter(g=>g.studentId===st.id);
-      const avg    = DB.gradeAvg(sgr);
-      const letter = DB.scoreToLetter(avg);
-      return `<tr>
-        <td><div class="flex items-center gap-3">${avatarHTML(st.name,34,`av-${st.color||'blue'}`)}<div><div class="font-600 text-slate-800 text-sm">${st.name}</div><div class="text-slate-400 text-xs">${st.gender||''}</div></div></div></td>
-        <td><span class="font-mono text-slate-600">#${st.rollNo}</span></td>
-        <td>${cls?`<span class="badge badge-blue">${cls.name}</span>`:'—'}</td>
-        <td>${st.gender||'—'}</td>
-        <td>${DB.fmt(st.dob)}</td>
-        <td>${par?`<span class="text-sm text-slate-600">${par.name}</span>`:'<span class="text-slate-400 text-sm">Not assigned</span>'}</td>
-        <td>${sgr.length?`<span class="badge grade-${letter}">${letter} (${avg}%)</span>`:'<span class="text-slate-400">—</span>'}</td>
-        <td>
-          <div class="flex gap-2">
-            <button class="btn btn-ghost btn-sm btn-icon" title="View" onclick="Admin.viewStudent('${st.id}')"><i class="fas fa-eye text-slate-500"></i></button>
-            <button class="btn btn-ghost btn-sm btn-icon" title="Edit" onclick="Admin.openEditStudentModal('${st.id}')"><i class="fas fa-edit text-blue-500"></i></button>
-            <button class="btn btn-ghost btn-sm btn-icon" title="Delete" onclick="Admin.deleteStudent('${st.id}')"><i class="fas fa-trash text-red-400"></i></button>
-          </div>
-        </td>
-      </tr>`;
-    }).join('');
-  },
-
-  filterStudents() {
-    const q   = (document.getElementById('stu-search')?.value||'').toLowerCase();
-    const cls = document.getElementById('stu-class-filter')?.value||'';
-    const gen = document.getElementById('stu-gender-filter')?.value||'';
-    let students = DB.getStudents();
-    if (q)   students = students.filter(s => s.name.toLowerCase().includes(q) || s.rollNo.includes(q));
-    if (cls) students = students.filter(s => s.classId === cls);
-    if (gen) students = students.filter(s => s.gender === gen);
-    this._renderStudentRows(students, DB.getClasses());
-  },
-
-  openAddStudentModal() {
-    const classes = DB.getClasses();
-    const parents = DB.getParents();
-    const colors  = ['purple','pink','blue','green','orange','red','teal','indigo'];
-    buildModal('modal-add-student','Add New Student', `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Full Name *</label><input id="as-name" class="form-input" placeholder="e.g. Emma Johnson"/></div>
-        <div class="form-group"><label class="form-label">Roll Number *</label><input id="as-roll" class="form-input" placeholder="e.g. 007"/></div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Class *</label>
-          <select id="as-class" class="form-select"><option value="">Select Class</option>${classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">Assign Parent</label>
-          <select id="as-parent" class="form-select"><option value="">None</option>${parents.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
-      </div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">Date of Birth</label><input id="as-dob" type="date" class="form-input"/></div>
-        <div class="form-group"><label class="form-label">Gender</label>
-          <select id="as-gender" class="form-select"><option value="">Select</option><option>Male</option><option>Female</option></select></div>
-        <div class="form-group"><label class="form-label">Blood Group</label>
-          <select id="as-blood" class="form-select"><option value="">Select</option>${['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(b=>`<option>${b}</option>`).join('')}</select></div>
-      </div>
-      <div class="form-group"><label class="form-label">Address</label><input id="as-address" class="form-input" placeholder="Home address"/></div>
-      <div class="form-group"><label class="form-label">Emergency Contact</label><input id="as-emergency" class="form-input" placeholder="Phone number"/></div>
-      <div class="form-group"><label class="form-label">Join Date</label><input id="as-join" type="date" class="form-input" value="${DB.today()}"/></div>
-      <div class="form-group"><label class="form-label">Avatar Color</label>
-        <div class="flex gap-2 flex-wrap" id="as-color-picker">
-          ${colors.map(c=>`<div class="avatar av-${c} cursor-pointer ring-offset-2" style="width:30px;height:30px;font-size:11px" data-color="${c}" onclick="Admin.pickColor('${c}')" title="${c}"></div>`).join('')}
-        </div>
-        <input type="hidden" id="as-color" value="blue"/>
-      </div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-student')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewStudent()"><i class="fas fa-save mr-1"></i>Save Student</button>`,
-      'max-w-2xl');
-    openModal('modal-add-student');
-    Admin.pickColor('blue');
-  },
-
-  pickColor(color) {
-    document.querySelectorAll('#as-color-picker .avatar').forEach(d => {
-      d.style.outline='none'; d.style.boxShadow='none';
-    });
-    const el = document.querySelector(`#as-color-picker [data-color="${color}"]`);
-    if (el) el.style.boxShadow = '0 0 0 3px #fff, 0 0 0 5px #6366f1';
-    const inp = document.getElementById('as-color');
-    if (inp) inp.value = color;
-  },
-
-  saveNewStudent() {
-    const name = document.getElementById('as-name')?.value.trim();
-    const roll = document.getElementById('as-roll')?.value.trim();
-    const cls  = document.getElementById('as-class')?.value;
-    if (!name || !roll || !cls) { showToast('Name, Roll No and Class are required.','error'); return; }
-    const st = {
-      id: DB.uid(), name, rollNo: roll, classId: cls,
-      parentId:  document.getElementById('as-parent')?.value||'',
-      dob:       document.getElementById('as-dob')?.value||'',
-      gender:    document.getElementById('as-gender')?.value||'',
-      bloodGroup:document.getElementById('as-blood')?.value||'',
-      address:   document.getElementById('as-address')?.value.trim()||'',
-      emergencyContact:document.getElementById('as-emergency')?.value.trim()||'',
-      joinDate:  document.getElementById('as-join')?.value||DB.today(),
-      color:     document.getElementById('as-color')?.value||'blue',
-      photo:'',
-    };
-    const students = DB.getStudents();
-    students.push(st);
-    DB.saveStudents(students);
-    closeModal('modal-add-student');
-    showToast('Student added successfully!');
-    this.renderStudents();
-  },
-
-  openEditStudentModal(id) {
-    const st = DB.getStudent(id);
-    if (!st) return;
-    const classes = DB.getClasses();
-    const parents = DB.getParents();
-    const colors  = ['purple','pink','blue','green','orange','red','teal','indigo'];
-    buildModal('modal-edit-student',`Edit Student – ${st.name}`, `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Full Name *</label><input id="es-name" class="form-input" value="${st.name}"/></div>
-        <div class="form-group"><label class="form-label">Roll Number *</label><input id="es-roll" class="form-input" value="${st.rollNo}"/></div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Class *</label>
-          <select id="es-class" class="form-select">${classes.map(c=>`<option value="${c.id}"${c.id===st.classId?' selected':''}>${c.name}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">Assign Parent</label>
-          <select id="es-parent" class="form-select"><option value="">None</option>${parents.map(p=>`<option value="${p.id}"${p.id===st.parentId?' selected':''}>${p.name}</option>`).join('')}</select></div>
-      </div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">Date of Birth</label><input id="es-dob" type="date" class="form-input" value="${st.dob||''}"/></div>
-        <div class="form-group"><label class="form-label">Gender</label>
-          <select id="es-gender" class="form-select">${['','Male','Female'].map(g=>`<option${g===st.gender?' selected':''}>${g}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">Blood Group</label>
-          <select id="es-blood" class="form-select"><option value="">Select</option>${['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(b=>`<option${b===st.bloodGroup?' selected':''}>${b}</option>`).join('')}</select></div>
-      </div>
-      <div class="form-group"><label class="form-label">Address</label><input id="es-address" class="form-input" value="${st.address||''}"/></div>
-      <div class="form-group"><label class="form-label">Emergency Contact</label><input id="es-emergency" class="form-input" value="${st.emergencyContact||''}"/></div>
-      <div class="form-group"><label class="form-label">Avatar Color</label>
-        <div class="flex gap-2 flex-wrap" id="es-color-picker">
-          ${colors.map(c=>`<div class="avatar av-${c} cursor-pointer" style="width:30px;height:30px;font-size:11px" data-color="${c}" onclick="Admin.pickEditColor('${c}')" title="${c}"></div>`).join('')}
-        </div>
-        <input type="hidden" id="es-color" value="${st.color||'blue'}"/>
-      </div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-edit-student')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveEditStudent('${id}')"><i class="fas fa-save mr-1"></i>Update</button>`,
-      'max-w-2xl');
-    openModal('modal-edit-student');
-    setTimeout(()=>Admin.pickEditColor(st.color||'blue'),50);
-  },
-
-  pickEditColor(color) {
-    document.querySelectorAll('#es-color-picker .avatar').forEach(d=>d.style.boxShadow='none');
-    const el = document.querySelector(`#es-color-picker [data-color="${color}"]`);
-    if (el) el.style.boxShadow='0 0 0 3px #fff, 0 0 0 5px #6366f1';
-    const inp=document.getElementById('es-color'); if(inp) inp.value=color;
-  },
-
-  saveEditStudent(id) {
-    const name=document.getElementById('es-name')?.value.trim();
-    const roll=document.getElementById('es-roll')?.value.trim();
-    const cls =document.getElementById('es-class')?.value;
-    if (!name||!roll||!cls){showToast('Name, Roll No and Class are required.','error');return;}
-    const students=DB.getStudents();
-    const idx=students.findIndex(s=>s.id===id);
-    if(idx<0)return;
-    students[idx]={
-      ...students[idx], name, rollNo:roll, classId:cls,
-      parentId:document.getElementById('es-parent')?.value||'',
-      dob:document.getElementById('es-dob')?.value||'',
-      gender:document.getElementById('es-gender')?.value||'',
-      bloodGroup:document.getElementById('es-blood')?.value||'',
-      address:document.getElementById('es-address')?.value.trim()||'',
-      emergencyContact:document.getElementById('es-emergency')?.value.trim()||'',
-      color:document.getElementById('es-color')?.value||'blue',
-    };
-    DB.saveStudents(students);
-    closeModal('modal-edit-student');
-    showToast('Student updated!');
-    this.renderStudents();
-  },
-
-  deleteStudent(id) {
-    const st=DB.getStudent(id);
-    if(!st||!confirm(`Delete ${st.name}? This will remove all their data.`))return;
-    DB.saveStudents(DB.getStudents().filter(s=>s.id!==id));
-    DB.saveGrades(DB.getGrades().filter(g=>g.studentId!==id));
-    DB.saveAttendance(DB.getAttendance().filter(a=>a.studentId!==id));
-    DB.saveGrowth(DB.getGrowth().filter(g=>g.studentId!==id));
-    DB.saveActivities(DB.getActivities().filter(a=>a.studentId!==id));
-    showToast('Student deleted.','info');
-    this.renderStudents();
-  },
-
-  viewStudent(id) {
-    this.selectedStudentId = id;
-    const st       = DB.getStudent(id);
-    const cls      = DB.getClasses().find(c=>c.id===st.classId);
-    const par      = DB.getParents().find(p=>p.id===st.parentId);
-    const grades   = DB.getStudentGrades(id);
-    const attRecs  = DB.getStudentAttendance(id);
-    const att      = DB.attSummary(attRecs);
-    const growth   = DB.getStudentGrowth(id);
-    const latest   = growth[growth.length-1];
-    const bmi      = latest ? DB.bmi(latest.height, latest.weight) : null;
-    const bmiInfo  = bmi ? DB.bmiLabel(bmi) : null;
-    const acts     = DB.getStudentActivities(id);
-    const avg      = DB.gradeAvg(grades);
-    const bySubject= {};
-    grades.forEach(g => {
-      if(!bySubject[g.subject]) bySubject[g.subject]=[];
-      bySubject[g.subject].push(g.score);
-    });
-    const subAvgs  = Object.entries(bySubject).map(([sub,scores])=>({ sub, avg:Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) }));
-
-    buildModal('modal-view-student', `Student Profile – ${st.name}`, `
-      <!-- Header -->
-      <div class="flex items-center gap-5 p-4 bg-slate-50 rounded-xl mb-5">
-        ${avatarHTML(st.name, 64, `av-${st.color||'blue'}`)}
-        <div class="flex-1">
-          <div class="text-xl font-black text-slate-800">${st.name}</div>
-          <div class="text-slate-500 text-sm mt-0.5">${cls?cls.name:'—'} · Roll #${st.rollNo}</div>
-          <div class="flex gap-3 mt-2 flex-wrap">
-            ${st.gender?`<span class="badge badge-gray">${st.gender}</span>`:''}
-            ${st.bloodGroup?`<span class="badge badge-red">${st.bloodGroup}</span>`:''}
-            <span class="badge ${avg>=85?'badge-green':avg>=70?'badge-blue':'badge-yellow'}">Avg ${avg}%</span>
-          </div>
-        </div>
-        <div class="text-right text-sm text-slate-400">
-          ${par?`<div class="font-600 text-slate-700">${par.name}</div><div>${par.phone||''}</div>`:'<div>No parent linked</div>'}
-        </div>
-      </div>
-      <!-- Info grid -->
-      <div class="grid-3 mb-5 text-center">
-        <div class="bg-blue-50 rounded-xl p-4"><div class="text-2xl font-black text-blue-700">${att.pct}%</div><div class="text-xs text-blue-500 mt-1">Attendance</div></div>
-        <div class="bg-green-50 rounded-xl p-4"><div class="text-2xl font-black text-green-700">${avg}%</div><div class="text-xs text-green-500 mt-1">Avg Grade</div></div>
-        <div class="bg-purple-50 rounded-xl p-4"><div class="text-2xl font-black text-purple-700">${acts.length}</div><div class="text-xs text-purple-500 mt-1">Activities</div></div>
-      </div>
-      <!-- Tabs -->
-      <div class="tab-bar mb-4">
-        <button class="tab-btn active" onclick="Admin.switchViewTab(this,'sv-grades')">Grades</button>
-        <button class="tab-btn" onclick="Admin.switchViewTab(this,'sv-attendance')">Attendance</button>
-        <button class="tab-btn" onclick="Admin.switchViewTab(this,'sv-growth')">Growth</button>
-        <button class="tab-btn" onclick="Admin.switchViewTab(this,'sv-info')">Info</button>
-      </div>
-      <!-- Grades tab -->
-      <div id="sv-grades">
-        ${subAvgs.length?`<div class="space-y-2">
-          ${subAvgs.map(({sub,avg})=>`<div class="flex items-center gap-3"><div class="text-sm font-600 text-slate-700 w-32 shrink-0">${sub}</div><div class="flex-1 progress-bar"><div class="progress-fill" style="width:${avg}%;background:${DB.gradeColor(avg)}"></div></div><span class="text-sm font-700 ml-2" style="color:${DB.gradeColor(avg)}">${avg}%</span></div>`).join('')}
-        </div>`:'<p class="text-slate-400 text-sm">No grades recorded.</p>'}
-      </div>
-      <!-- Attendance tab -->
-      <div id="sv-attendance" class="hidden">
-        <div class="flex gap-4 mb-4">
-          ${[['Present','badge-green',att.present],['Absent','badge-red',att.absent],['Late','badge-yellow',att.late]].map(([l,b,v])=>`<div class="flex-1 bg-slate-50 rounded-xl p-4 text-center"><div class="text-2xl font-black text-slate-800">${v}</div><span class="badge ${b} mt-1">${l}</span></div>`).join('')}
-        </div>
-        <div class="progress-bar mb-1"><div class="progress-fill bg-green-500" style="width:${att.pct}%"></div></div>
-        <div class="text-xs text-slate-400">${att.pct}% attendance rate · ${att.total} days recorded</div>
-      </div>
-      <!-- Growth tab -->
-      <div id="sv-growth" class="hidden">
-        ${latest?`<div class="grid-3 mb-4">
-          <div class="bg-slate-50 rounded-xl p-4 text-center"><div class="text-xl font-black text-slate-800">${latest.height} cm</div><div class="text-xs text-slate-400">Height</div></div>
-          <div class="bg-slate-50 rounded-xl p-4 text-center"><div class="text-xl font-black text-slate-800">${latest.weight} kg</div><div class="text-xs text-slate-400">Weight</div></div>
-          <div class="bg-slate-50 rounded-xl p-4 text-center"><div class="text-xl font-black" style="color:${bmiInfo?bmiInfo.color:'#64748b'}">${bmi||'N/A'}</div><div class="text-xs text-slate-400">BMI${bmiInfo?' · '+bmiInfo.label:''}</div></div>
-        </div>
-        <div style="height:160px"><canvas id="sv-growth-chart"></canvas></div>`
-        :'<p class="text-slate-400 text-sm">No growth records.</p>'}
-      </div>
-      <!-- Info tab -->
-      <div id="sv-info" class="hidden">
-        <div class="grid-2 gap-3 text-sm">
-          ${[['DOB',DB.fmt(st.dob)],['Blood Group',st.bloodGroup||'—'],['Join Date',DB.fmt(st.joinDate)],['Address',st.address||'—'],['Emergency',st.emergencyContact||'—'],['Parent',par?par.name:'Not assigned']].map(([k,v])=>`<div class="bg-slate-50 rounded-xl p-3"><div class="text-slate-400 text-xs mb-1">${k}</div><div class="font-600 text-slate-800">${v}</div></div>`).join('')}
-        </div>
-        ${acts.length?`<div class="mt-4"><div class="text-sm font-700 text-slate-700 mb-2">Activities</div><div class="flex flex-wrap gap-2">${acts.map(a=>`<span class="badge badge-purple">${a.name}</span>`).join('')}</div></div>`:''}
-      </div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-view-student')">Close</button>
-       <button class="btn btn-outline" onclick="closeModal('modal-view-student');Admin.openEditStudentModal('${id}')"><i class="fas fa-edit mr-1"></i>Edit</button>`,
-      'max-w-2xl');
-    openModal('modal-view-student');
-    // Growth chart after render
-    if (growth.length) {
-      setTimeout(()=>{
-        makeLineChart('sv-growth-chart',
-          growth.map(g=>DB.fmtShort(g.date)),
-          [
-            { label:'Height (cm)', data:growth.map(g=>g.height), borderColor:'#6366f1', backgroundColor:'#6366f122', fill:true, tension:.4, pointRadius:4 },
-            { label:'Weight (kg)', data:growth.map(g=>g.weight), borderColor:'#10b981', backgroundColor:'#10b98122', fill:true, tension:.4, pointRadius:4 },
-          ]
-        );
-      },120);
-    }
-  },
-
-  switchViewTab(btn, tabId) {
-    btn.closest('.tab-bar').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-    ['sv-grades','sv-attendance','sv-growth','sv-info'].forEach(id=>{
-      const el=document.getElementById(id);
-      if(el) el.classList.toggle('hidden', id!==tabId);
-    });
-    if(tabId==='sv-growth'){
-      const id=this.selectedStudentId;
-      const growth=DB.getStudentGrowth(id);
-      if(growth.length){
-        setTimeout(()=>{
-          makeLineChart('sv-growth-chart',
-            growth.map(g=>DB.fmtShort(g.date)),
-            [
-              {label:'Height (cm)',data:growth.map(g=>g.height),borderColor:'#6366f1',backgroundColor:'#6366f122',fill:true,tension:.4,pointRadius:4},
-              {label:'Weight (kg)',data:growth.map(g=>g.weight),borderColor:'#10b981',backgroundColor:'#10b98122',fill:true,tension:.4,pointRadius:4},
-            ]
-          );
-        },60);
-      }
-    }
-  },
-
-  // ════════════════════════════════════════════════
-  //  PARENTS
-  // ════════════════════════════════════════════════
-  renderParents() {
-    const parents  = DB.getParents();
-    const students = DB.getStudents();
-    const el = document.getElementById('admin-content');
-    el.innerHTML = `
-      <div class="section-header">
-        <div><div class="section-title">Parents / Guardians</div><div class="section-sub">${parents.length} registered</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddParentModal()"><i class="fas fa-plus"></i> Add Parent</button>
-      </div>
-      <div class="card"><div class="table-wrap"><table>
-        <thead><tr><th>Parent</th><th>Username</th><th>Email</th><th>Phone</th><th>Children</th><th>Actions</th></tr></thead>
-        <tbody>${parents.map(p=>{
-          const kids=students.filter(s=>s.parentId===p.id);
-          return `<tr>
-            <td><div class="flex items-center gap-3">${avatarHTML(p.name,34,'av-purple')}<div class="font-600 text-slate-800 text-sm">${p.name}</div></div></td>
-            <td><code class="bg-slate-100 px-2 py-0.5 rounded text-xs">${p.username}</code></td>
-            <td><span class="text-sm text-slate-600">${p.email||'—'}</span></td>
-            <td><span class="text-sm text-slate-600">${p.phone||'—'}</span></td>
-            <td><div class="flex flex-wrap gap-1">${kids.map(k=>`<span class="badge badge-blue">${k.name}</span>`).join('')||'<span class="text-slate-400 text-xs">None</span>'}</div></td>
-            <td><div class="flex gap-2">
-              <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.openEditParentModal('${p.id}')"><i class="fas fa-edit text-blue-500"></i></button>
-              <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteParent('${p.id}')"><i class="fas fa-trash text-red-400"></i></button>
-            </div></td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div></div>`;
-  },
-
-  openAddParentModal() {
-    buildModal('modal-add-parent','Add Parent Account', `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Full Name *</label><input id="ap-name" class="form-input" placeholder="e.g. Robert & Mary Johnson"/></div>
-        <div class="form-group"><label class="form-label">Username *</label><input id="ap-user" class="form-input" placeholder="e.g. parent5"/></div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Password *</label><input id="ap-pass" type="password" class="form-input" placeholder="Min 6 chars"/></div>
-        <div class="form-group"><label class="form-label">Email</label><input id="ap-email" type="email" class="form-input" placeholder="email@example.com"/></div>
-      </div>
-      <div class="form-group"><label class="form-label">Phone</label><input id="ap-phone" class="form-input" placeholder="555-0000"/></div>
-      <div class="p-3 bg-blue-50 rounded-xl text-xs text-blue-700"><i class="fas fa-info-circle mr-1"></i>Share the username &amp; password with the parent to log in via the Parent Portal.</div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-parent')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewParent()">Save Parent</button>`);
-    openModal('modal-add-parent');
-  },
-
-  saveNewParent() {
-    const name=document.getElementById('ap-name')?.value.trim();
-    const user=document.getElementById('ap-user')?.value.trim();
-    const pass=document.getElementById('ap-pass')?.value.trim();
-    if(!name||!user||!pass){showToast('Name, username and password are required.','error');return;}
-    if(pass.length<6){showToast('Password must be at least 6 characters.','error');return;}
-    const parents=DB.getParents();
-    if(parents.some(p=>p.username===user)){showToast('Username already taken.','error');return;}
-    parents.push({ id:DB.uid(), name, username:user, password:pass,
-      email:document.getElementById('ap-email')?.value.trim()||'',
-      phone:document.getElementById('ap-phone')?.value.trim()||'', role:'parent' });
-    DB.saveParents(parents);
-    closeModal('modal-add-parent');
-    showToast('Parent account created!');
-    this.renderParents();
-  },
-
-  openEditParentModal(id) {
-    const p=DB.getParents().find(x=>x.id===id);
-    if(!p)return;
-    buildModal('modal-edit-parent',`Edit Parent – ${p.name}`, `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Full Name *</label><input id="ep-name" class="form-input" value="${p.name}"/></div>
-        <div class="form-group"><label class="form-label">Username *</label><input id="ep-user" class="form-input" value="${p.username}"/></div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">New Password</label><input id="ep-pass" type="password" class="form-input" placeholder="Leave blank to keep current"/></div>
-        <div class="form-group"><label class="form-label">Email</label><input id="ep-email" type="email" class="form-input" value="${p.email||''}"/></div>
-      </div>
-      <div class="form-group"><label class="form-label">Phone</label><input id="ep-phone" class="form-input" value="${p.phone||''}"/></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-edit-parent')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveEditParent('${id}')">Update</button>`);
-    openModal('modal-edit-parent');
-  },
-
-  saveEditParent(id) {
-    const name=document.getElementById('ep-name')?.value.trim();
-    const user=document.getElementById('ep-user')?.value.trim();
-    const pass=document.getElementById('ep-pass')?.value.trim();
-    if(!name||!user){showToast('Name and username required.','error');return;}
-    const parents=DB.getParents();
-    const idx=parents.findIndex(p=>p.id===id);
-    if(idx<0)return;
-    parents[idx]={...parents[idx],name,username:user,
-      email:document.getElementById('ep-email')?.value.trim()||'',
-      phone:document.getElementById('ep-phone')?.value.trim()||'',
-      ...(pass.length>=6?{password:pass}:{}),
-    };
-    DB.saveParents(parents);
-    closeModal('modal-edit-parent');
-    showToast('Parent updated!');
-    this.renderParents();
-  },
-
-  deleteParent(id) {
-    const p=DB.getParents().find(x=>x.id===id);
-    if(!p||!confirm(`Delete parent account "${p.name}"?`))return;
-    DB.saveParents(DB.getParents().filter(x=>x.id!==id));
-    // Unlink students
-    const students=DB.getStudents().map(s=>s.parentId===id?{...s,parentId:''}:s);
-    DB.saveStudents(students);
-    showToast('Parent deleted.','info');
-    this.renderParents();
-  },
-
-  // ════════════════════════════════════════════════
-  //  CLASSES
-  // ════════════════════════════════════════════════
-  renderClasses() {
-    const classes  = DB.getClasses();
-    const students = DB.getStudents();
-    const el = document.getElementById('admin-content');
-    el.innerHTML = `
-      <div class="section-header">
-        <div><div class="section-title">Classes</div><div class="section-sub">${classes.length} classes</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddClassModal()"><i class="fas fa-plus"></i> Add Class</button>
-      </div>
-      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
-        ${classes.map(cls=>{
-          const sts=students.filter(s=>s.classId===cls.id);
-          const grades=DB.getGrades().filter(g=>sts.some(s=>s.id===g.studentId));
-          const avg=DB.gradeAvg(grades);
-          return `<div class="card p-5">
-            <div class="flex items-start justify-between mb-3">
-              <div><div class="font-black text-slate-800">${cls.name}</div><div class="text-slate-400 text-sm mt-0.5">Section ${cls.section||'—'}</div></div>
-              <div class="flex gap-2">
-                <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.openEditClassModal('${cls.id}')"><i class="fas fa-edit text-blue-500"></i></button>
-                <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteClass('${cls.id}')"><i class="fas fa-trash text-red-400"></i></button>
+        ${allStudents.slice(0, 5).map(s => {
+          const cls = DB.getClass(s.classId);
+          const att = DB.getAttendanceSummary(s.id);
+          return `
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid #f1f5f9">
+            <div class="flex gap-3 align-items-center" style="align-items:center">
+              ${avatarHtml(s.name, '#6366f1')}
+              <div>
+                <div style="font-size:14px;font-weight:600">${s.name}</div>
+                <div class="text-muted">${cls ? cls.name : '-'} · Roll: ${s.rollNo}</div>
               </div>
             </div>
-            <div class="text-sm text-slate-500 mb-4"><i class="fas fa-chalkboard-teacher mr-1 text-slate-400"></i>${cls.teacher||'—'}</div>
-            <div class="flex gap-4 text-center">
-              <div class="flex-1 bg-slate-50 rounded-xl p-3"><div class="text-xl font-black text-slate-800">${sts.length}</div><div class="text-xs text-slate-400">Students</div></div>
-              <div class="flex-1 bg-slate-50 rounded-xl p-3"><div class="text-xl font-black text-slate-800">${avg||0}%</div><div class="text-xs text-slate-400">Avg Score</div></div>
-            </div>
+            <span class="badge ${att.pct >= 90 ? 'badge-green' : att.pct >= 75 ? 'badge-yellow' : 'badge-red'}">${att.pct}%</span>
           </div>`;
         }).join('')}
-      </div>`;
-  },
-
-  openAddClassModal() {
-    buildModal('modal-add-class','Add Class', `
-      <div class="form-group"><label class="form-label">Class Name *</label><input id="ac-name" class="form-input" placeholder="e.g. Grade 4 – Oak"/></div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Section</label><input id="ac-section" class="form-input" placeholder="A"/></div>
-        <div class="form-group"><label class="form-label">Class Teacher</label><input id="ac-teacher" class="form-input" placeholder="Ms. Wilson"/></div>
-      </div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-class')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewClass()">Add Class</button>`);
-    openModal('modal-add-class');
-  },
-
-  saveNewClass() {
-    const name=document.getElementById('ac-name')?.value.trim();
-    if(!name){showToast('Class name required.','error');return;}
-    const classes=DB.getClasses();
-    classes.push({id:DB.uid(),name,section:document.getElementById('ac-section')?.value.trim()||'',teacher:document.getElementById('ac-teacher')?.value.trim()||''});
-    DB.saveClasses(classes);
-    closeModal('modal-add-class');
-    showToast('Class added!');
-    this.renderClasses();
-  },
-
-  openEditClassModal(id) {
-    const cls=DB.getClasses().find(c=>c.id===id);
-    if(!cls)return;
-    buildModal('modal-edit-class','Edit Class', `
-      <div class="form-group"><label class="form-label">Class Name *</label><input id="ec-name" class="form-input" value="${cls.name}"/></div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Section</label><input id="ec-section" class="form-input" value="${cls.section||''}"/></div>
-        <div class="form-group"><label class="form-label">Class Teacher</label><input id="ec-teacher" class="form-input" value="${cls.teacher||''}"/></div>
-      </div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-edit-class')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveEditClass('${id}')">Update</button>`);
-    openModal('modal-edit-class');
-  },
-
-  saveEditClass(id) {
-    const name=document.getElementById('ec-name')?.value.trim();
-    if(!name){showToast('Class name required.','error');return;}
-    const classes=DB.getClasses();
-    const idx=classes.findIndex(c=>c.id===id);
-    if(idx<0)return;
-    classes[idx]={...classes[idx],name,section:document.getElementById('ec-section')?.value.trim()||'',teacher:document.getElementById('ec-teacher')?.value.trim()||''};
-    DB.saveClasses(classes);
-    closeModal('modal-edit-class');
-    showToast('Class updated!');
-    this.renderClasses();
-  },
-
-  deleteClass(id) {
-    const cls=DB.getClasses().find(c=>c.id===id);
-    if(!cls||!confirm(`Delete class "${cls.name}"?`))return;
-    DB.saveClasses(DB.getClasses().filter(c=>c.id!==id));
-    showToast('Class deleted.','info');
-    this.renderClasses();
-  },
-
-  // ════════════════════════════════════════════════
-  //  GRADES
-  // ════════════════════════════════════════════════
-  renderGrades() {
-    const students = DB.getStudents();
-    const classes  = DB.getClasses();
-    const grades   = DB.getGrades();
-    const terms    = [...new Set(grades.map(g=>g.term))].sort();
-    const subjects = [...new Set(grades.map(g=>g.subject))].sort();
-    const el = document.getElementById('admin-content');
-    el.innerHTML = `
-      <div class="section-header">
-        <div><div class="section-title">Grades & Report Cards</div><div class="section-sub">${grades.length} grade entries</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddGradeModal()"><i class="fas fa-plus"></i> Add Grade</button>
+        ${allStudents.length === 0 ? '<div class="empty-state"><i class="fas fa-user-graduate"></i><p>No students yet</p></div>' : ''}
       </div>
-      <!-- Filters -->
-      <div class="card p-4 mb-5 flex flex-wrap gap-3 items-center no-print">
-        <select id="gr-student" class="form-select" style="width:200px" onchange="Admin.filterGrades()">
-          <option value="">All Students</option>
-          ${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
-        </select>
-        <select id="gr-class" class="form-select" style="width:180px" onchange="Admin.filterGrades()">
-          <option value="">All Classes</option>${classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}
-        </select>
-        <select id="gr-term" class="form-select" style="width:140px" onchange="Admin.filterGrades()">
-          <option value="">All Terms</option>${terms.map(t=>`<option>${t}</option>`).join('')}
-        </select>
-        <select id="gr-subject" class="form-select" style="width:160px" onchange="Admin.filterGrades()">
-          <option value="">All Subjects</option>${subjects.map(s=>`<option>${s}</option>`).join('')}
-        </select>
-      </div>
-      <div class="card"><div class="table-wrap">
-        <table><thead><tr><th>Student</th><th>Class</th><th>Subject</th><th>Term</th><th>Score</th><th>Grade</th><th>Comment</th><th>Actions</th></tr></thead>
-        <tbody id="grades-tbody"></tbody></table>
-      </div></div>`;
-    this._renderGradeRows(grades);
-  },
 
-  _renderGradeRows(grades) {
-    const students=DB.getStudents();
-    const classes=DB.getClasses();
-    const tbody=document.getElementById('grades-tbody');
-    if(!tbody)return;
-    if(!grades.length){tbody.innerHTML=`<tr><td colspan="8" class="text-center text-slate-400 py-10">No grades found.</td></tr>`;return;}
-    tbody.innerHTML=grades.slice(0,100).map(g=>{
-      const st=students.find(s=>s.id===g.studentId);
-      const cls=st?classes.find(c=>c.id===st.classId):null;
-      const letter=DB.scoreToLetter(g.score);
-      return `<tr>
-        <td><div class="flex items-center gap-2">${st?avatarHTML(st.name,28,`av-${st.color||'blue'}`):''}
-          <span class="text-sm font-600 text-slate-800">${st?st.name:'Unknown'}</span></div></td>
-        <td>${cls?`<span class="badge badge-blue">${cls.name}</span>`:'—'}</td>
-        <td><span class="font-500 text-slate-700">${g.subject}</span></td>
-        <td><span class="badge badge-gray">${g.term}</span></td>
-        <td><div class="flex items-center gap-2"><div class="progress-bar flex-1" style="min-width:60px"><div class="progress-fill" style="width:${g.score}%;background:${DB.gradeColor(g.score)}"></div></div><span class="font-700 text-sm">${g.score}%</span></div></td>
-        <td><span class="badge grade-${letter}">${letter}</span></td>
-        <td><span class="text-xs text-slate-500 italic">${g.comment||'—'}</span></td>
-        <td><div class="flex gap-2">
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.openEditGradeModal('${g.id}')"><i class="fas fa-edit text-blue-500"></i></button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteGrade('${g.id}')"><i class="fas fa-trash text-red-400"></i></button>
-        </div></td>
-      </tr>`;
-    }).join('');
-  },
-
-  filterGrades() {
-    const sid=document.getElementById('gr-student')?.value||'';
-    const cid=document.getElementById('gr-class')?.value||'';
-    const term=document.getElementById('gr-term')?.value||'';
-    const subj=document.getElementById('gr-subject')?.value||'';
-    let grades=DB.getGrades();
-    const students=DB.getStudents();
-    if(sid) grades=grades.filter(g=>g.studentId===sid);
-    if(cid) { const sids=students.filter(s=>s.classId===cid).map(s=>s.id); grades=grades.filter(g=>sids.includes(g.studentId)); }
-    if(term) grades=grades.filter(g=>g.term===term);
-    if(subj) grades=grades.filter(g=>g.subject===subj);
-    this._renderGradeRows(grades);
-  },
-
-  openAddGradeModal() {
-    const students=DB.getStudents();
-    const existing=[...new Set(DB.getGrades().map(g=>g.subject))];
-    const commonSubjects=['Mathematics','English','Science','Social Studies','Art','Physical Ed','Computer Science','Music'];
-    const allSubjects=[...new Set([...existing,...commonSubjects])].sort();
-    buildModal('modal-add-grade','Add Grade Entry', `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Student *</label>
-          <select id="ag-student" class="form-select"><option value="">Select Student</option>
-            ${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
-          </select></div>
-        <div class="form-group"><label class="form-label">Subject *</label>
-          <input id="ag-subject" class="form-input" list="ag-subject-list" placeholder="e.g. Mathematics"/>
-          <datalist id="ag-subject-list">${allSubjects.map(s=>`<option>${s}</option>`).join('')}</datalist>
+      <!-- Announcements -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-bullhorn" style="color:#f59e0b"></i> Announcements</div>
+          <button class="btn btn-primary btn-sm" onclick="navigate('announcements')">View All</button>
         </div>
+        ${recentAnn.length ? recentAnn.map(a => `
+          <div style="padding:12px 0;border-bottom:1px solid #f1f5f9">
+            <div style="font-size:14px;font-weight:600;margin-bottom:4px">${a.title}</div>
+            <div class="text-muted" style="font-size:12px">${a.body.slice(0, 80)}...</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px">${formatDate(a.date)}</div>
+          </div>`).join('') : '<div class="empty-state"><i class="fas fa-bullhorn"></i><p>No announcements</p></div>'}
+      </div>
+    </div>
+
+    <!-- Pending Leaves -->
+    ${pendingLeaves.length ? `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar-times" style="color:#ef4444"></i> Pending Leave Requests</div>
+        <button class="btn btn-sm btn-secondary" onclick="navigate('leaves')">View All</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Student</th><th>Dates</th><th>Reason</th><th>Parent</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${pendingLeaves.map(l => {
+              const stu = DB.getStudent(l.studentId);
+              const par = DB.getUser(l.parentId);
+              return `<tr>
+                <td><strong>${stu ? stu.name : '-'}</strong></td>
+                <td>${formatDate(l.fromDate)} – ${formatDate(l.toDate)}</td>
+                <td style="max-width:200px">${l.reason}</td>
+                <td>${par ? par.name : '-'}</td>
+                <td>
+                  <button class="btn btn-success btn-xs" onclick="reviewLeave('${l.id}','approved')"><i class="fas fa-check"></i> Approve</button>
+                  <button class="btn btn-danger btn-xs" style="margin-left:4px" onclick="reviewLeave('${l.id}','rejected')"><i class="fas fa-times"></i> Reject</button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}`;
+
+  renderLayout('dashboard', content, 'Dashboard', isSubAdmin ? `Class Teacher · ${(DB.getClass(myClassId) || {}).name || ''}` : 'Super Admin');
+}
+
+// ---- Students ----
+let studentSearch = '';
+let studentClassFilter = '';
+
+function renderStudents() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+  const data = DB.get();
+
+  let students = DB.getStudents(myClassId);
+  if (studentSearch) students = students.filter(s => s.name.toLowerCase().includes(studentSearch.toLowerCase()) || s.rollNo.toLowerCase().includes(studentSearch.toLowerCase()));
+  if (studentClassFilter) students = students.filter(s => s.classId === studentClassFilter);
+
+  const classes = myClassId ? [DB.getClass(myClassId)].filter(Boolean) : data.classes;
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-user-graduate" style="color:#6366f1"></i> Students (${students.length})</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="search-box">
+            <i class="fas fa-search icon"></i>
+            <input class="form-control" style="width:200px;padding-left:36px" placeholder="Search..." value="${studentSearch}" oninput="studentSearch=this.value;renderStudents()"/>
+          </div>
+          ${!myClassId ? `<select class="form-control" style="width:150px" onchange="studentClassFilter=this.value;renderStudents()">
+            <option value="">All Classes</option>
+            ${data.classes.map(c => `<option value="${c.id}" ${studentClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+          </select>` : ''}
+          <button class="btn btn-primary" onclick="openAddStudentModal()"><i class="fas fa-plus"></i> Add Student</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Student</th><th>Roll No.</th><th>Class</th><th>DOB</th><th>Parent</th><th>Attendance</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${students.length ? students.map(s => {
+              const cls = DB.getClass(s.classId);
+              const par = DB.getUser(s.parentId);
+              const att = DB.getAttendanceSummary(s.id);
+              return `<tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    ${avatarHtml(s.name, '#6366f1')}
+                    <div>
+                      <div style="font-weight:600">${s.name}</div>
+                      <div class="text-muted">${s.gender} · ${s.bloodGroup}</div>
+                    </div>
+                  </div>
+                </td>
+                <td><code style="background:#f1f5f9;padding:2px 8px;border-radius:6px">${s.rollNo}</code></td>
+                <td>${cls ? `<span class="badge badge-blue">${cls.name}</span>` : '-'}</td>
+                <td>${formatDate(s.dob)}</td>
+                <td>
+                  ${par ? `<div style="font-size:13px;font-weight:600">${par.name}</div>
+                  <button class="btn btn-xs btn-whatsapp" onclick="wa('${par.phone}','Hello ${par.name}, I am ${user.name}, the class teacher of ${s.name}.')">
+                    <i class="fab fa-whatsapp"></i> WhatsApp
+                  </button>` : '-'}
+                </td>
+                <td>
+                  <span class="badge ${att.pct >= 90 ? 'badge-green' : att.pct >= 75 ? 'badge-yellow' : 'badge-red'}">${att.pct}%</span>
+                </td>
+                <td>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap">
+                    <button class="btn btn-xs btn-primary" onclick="openStudentProfile('${s.id}')"><i class="fas fa-eye"></i></button>
+                    <button class="btn btn-xs btn-secondary" onclick="openEditStudentModal('${s.id}')"><i class="fas fa-edit"></i></button>
+                    ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteStudent('${s.id}')"><i class="fas fa-trash"></i></button>` : ''}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('') : `<tr><td colspan="7"><div class="empty-state"><i class="fas fa-user-graduate"></i><h3>No students found</h3></div></td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  renderLayout('students', content, 'Students', isSubAdmin ? (DB.getClass(myClassId) || {}).name : 'All Classes');
+}
+
+function openStudentProfile(sid) {
+  const data = DB.get();
+  const s = DB.getStudent(sid);
+  if (!s) return;
+  const user = Session.current();
+  const cls = DB.getClass(s.classId);
+  const par = DB.getUser(s.parentId);
+  const grades = DB.getGrades(sid, 'Term 1', '2024');
+  const att = DB.getAttendanceSummary(sid);
+  const growth = DB.getGrowth(sid);
+  const lastGrowth = growth[growth.length - 1];
+  const leaves = DB.getLeaves(sid);
+  const activities = data.activities.filter(a => a.studentIds.includes(sid));
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:16px">
+          ${avatarHtml(s.name, '#6366f1', 'avatar-lg')}
+          <div>
+            <div class="modal-title">${s.name}</div>
+            <div style="color:#64748b;font-size:13px">${cls ? cls.name : '-'} · Roll: ${s.rollNo} · ${s.gender} · ${s.bloodGroup}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${par ? `<button class="btn btn-whatsapp btn-sm" onclick="wa('${par.phone}','Hello ${par.name}, I wanted to discuss ${s.name}\\'s progress. - ${user.name}')">
+            <i class="fab fa-whatsapp"></i> WhatsApp Parent
+          </button>` : ''}
+          <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2 gap-4" style="margin-bottom:20px">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
+            <div style="font-size:24px;font-weight:800;color:#10b981">${att.pct}%</div>
+            <div class="text-muted">Attendance (${att.present}P / ${att.absent}A / ${att.late}L)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-star" style="color:#6366f1"></i></div>
+            <div style="font-size:24px;font-weight:800;color:#6366f1">${grades.length ? Math.round(grades.reduce((s,g) => s + (g.score/g.maxScore*100), 0) / grades.length) : '-'}%</div>
+            <div class="text-muted">Average Grade (${grades.length} subjects)</div>
+          </div>
+        </div>
+
+        <!-- Grades Table -->
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title" style="margin-bottom:14px"><i class="fas fa-star" style="color:#6366f1"></i> Grades - Term 1 2024</div>
+          ${grades.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Subject</th><th>Score</th><th>Grade</th><th>Teacher Comment</th><th>Actions</th></tr></thead>
+            <tbody>${grades.map(g => `<tr>
+              <td><strong>${g.subject}</strong></td>
+              <td>${scoreBarHtml(g.score, g.maxScore)}</td>
+              <td><span class="grade-badge ${gradeColor(g.grade)}">${g.grade}</span></td>
+              <td style="font-size:12px;color:#64748b">${g.teacherComment || '-'}</td>
+              <td><button class="btn btn-xs btn-secondary" onclick="openEditGradeModal('${g.id}')"><i class="fas fa-edit"></i></button></td>
+            </tr>`).join('')}</tbody>
+          </table></div>` : '<p class="text-muted">No grades recorded</p>'}
+          <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="openAddGradeModal('${s.id}','${s.classId}')">
+            <i class="fas fa-plus"></i> Add Grade
+          </button>
+        </div>
+
+        <!-- Growth -->
+        ${lastGrowth ? `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title" style="margin-bottom:14px"><i class="fas fa-chart-line" style="color:#10b981"></i> Latest Growth Record</div>
+          <div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div><div style="font-size:22px;font-weight:800">${lastGrowth.height} cm</div><div class="text-muted">Height</div></div>
+            <div><div style="font-size:22px;font-weight:800">${lastGrowth.weight} kg</div><div class="text-muted">Weight</div></div>
+            <div><div style="font-size:22px;font-weight:800">${lastGrowth.bmi}</div><div class="text-muted">BMI</div></div>
+            <div><div style="font-size:14px;font-weight:600">${formatDate(lastGrowth.date)}</div><div class="text-muted">Recorded</div></div>
+          </div>
+          <button class="btn btn-success btn-sm" style="margin-top:12px" onclick="openAddGrowthModal('${s.id}')">
+            <i class="fas fa-plus"></i> Log Growth
+          </button>
+        </div>` : ''}
+
+        <!-- Parent Info -->
+        ${par ? `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title" style="margin-bottom:14px"><i class="fas fa-user" style="color:#f59e0b"></i> Parent / Guardian</div>
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            ${avatarHtml(par.name, par.avatar)}
+            <div style="flex:1">
+              <div style="font-weight:700">${par.name}</div>
+              <div class="text-muted">${par.email} · ${par.phone}</div>
+            </div>
+            <button class="btn btn-whatsapp" onclick="wa('${par.phone}','Hello ${par.name}, I am ${user.name}, the class teacher of ${s.name}. I would like to discuss their academic progress.')">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </button>
+          </div>
+        </div>` : ''}
+
+        <!-- Activities -->
+        ${activities.length ? `
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px"><i class="fas fa-running" style="color:#8b5cf6"></i> Activities</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            ${activities.map(a => `<span class="badge badge-purple">${a.name} · ${a.day}</span>`).join('')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function openAddStudentModal(prefillClassId = null) {
+  const data = DB.get();
+  const parents = DB.getParents();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title">Add New Student</h2>
+        <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input class="form-control" id="st-name" placeholder="Student full name"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Roll Number *</label>
+            <input class="form-control" id="st-roll" placeholder="e.g. G5A-010"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Class *</label>
+            <select class="form-control" id="st-class">
+              <option value="">Select Class</option>
+              ${data.classes.map(c => `<option value="${c.id}" ${prefillClassId===c.id?'selected':''}>${c.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gender *</label>
+            <select class="form-control" id="st-gender">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date of Birth</label>
+            <input class="form-control" id="st-dob" type="date"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Blood Group</label>
+            <select class="form-control" id="st-blood">
+              <option value="">Select</option>
+              ${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(b => `<option>${b}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input class="form-control" id="st-addr" placeholder="Home address"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Join Date</label>
+          <input class="form-control" id="st-join" type="date" value="${new Date().toISOString().split('T')[0]}"/>
+        </div>
+        <hr class="divider"/>
+        <div class="form-group">
+          <label class="form-label">Assign to Existing Parent</label>
+          <select class="form-control" id="st-parent">
+            <option value="">No parent assigned</option>
+            ${parents.map(p => `<option value="${p.id}">${p.name} (${p.username})</option>`).join('')}
+          </select>
+        </div>
+        <div style="background:#fef3c7;border-radius:10px;padding:12px;font-size:13px;color:#92400e;margin-top:8px">
+          <i class="fas fa-info-circle"></i> To create a new parent account and link this child, use the "Management → Parents" section.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewStudent()"><i class="fas fa-save"></i> Add Student</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveNewStudent() {
+  const data = DB.get();
+  const name = document.getElementById('st-name').value.trim();
+  const roll = document.getElementById('st-roll').value.trim();
+  const cls = document.getElementById('st-class').value;
+  const gender = document.getElementById('st-gender').value;
+  const parentId = document.getElementById('st-parent').value || null;
+
+  if (!name || !roll || !cls) { showToast('Please fill required fields', 'error'); return; }
+
+  const id = DB.genId('s');
+  const student = {
+    id, name, rollNo: roll, classId: cls, gender,
+    dob: document.getElementById('st-dob').value,
+    bloodGroup: document.getElementById('st-blood').value,
+    address: document.getElementById('st-addr').value,
+    joinDate: document.getElementById('st-join').value,
+    parentId, photo: null, deleted: false
+  };
+
+  data.students.push(student);
+
+  // Link to parent
+  if (parentId) {
+    const par = data.users.find(u => u.id === parentId);
+    if (par) {
+      if (!par.childIds) par.childIds = [];
+      par.childIds.push(id);
+    }
+  }
+
+  DB.commit();
+  DB.log(Session.current().id, 'ADD_STUDENT', `Added ${name}`);
+  document.querySelector('.modal-overlay').remove();
+  showToast(`Student ${name} added successfully!`, 'success');
+  renderStudents();
+}
+
+function openEditStudentModal(sid) {
+  const data = DB.get();
+  const s = data.students.find(x => x.id === sid);
+  if (!s) return;
+  const parents = DB.getParents();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title">Edit Student</h2>
+        <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-control" id="est-name" value="${s.name}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Roll Number</label>
+            <input class="form-control" id="est-roll" value="${s.rollNo}"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Class</label>
+            <select class="form-control" id="est-class">
+              ${data.classes.map(c => `<option value="${c.id}" ${s.classId===c.id?'selected':''}>${c.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gender</label>
+            <select class="form-control" id="est-gender">
+              ${['Male','Female','Other'].map(g => `<option ${s.gender===g?'selected':''}>${g}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date of Birth</label>
+            <input class="form-control" id="est-dob" type="date" value="${s.dob || ''}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Blood Group</label>
+            <select class="form-control" id="est-blood">
+              ${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(b => `<option ${s.bloodGroup===b?'selected':''}>${b}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input class="form-control" id="est-addr" value="${s.address || ''}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Parent</label>
+          <select class="form-control" id="est-parent">
+            <option value="">No parent</option>
+            ${parents.map(p => `<option value="${p.id}" ${s.parentId===p.id?'selected':''}>${p.name}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditStudent('${sid}')"><i class="fas fa-save"></i> Save Changes</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEditStudent(sid) {
+  const data = DB.get();
+  const s = data.students.find(x => x.id === sid);
+  if (!s) return;
+  s.name = document.getElementById('est-name').value.trim() || s.name;
+  s.rollNo = document.getElementById('est-roll').value.trim() || s.rollNo;
+  s.classId = document.getElementById('est-class').value || s.classId;
+  s.gender = document.getElementById('est-gender').value;
+  s.dob = document.getElementById('est-dob').value;
+  s.bloodGroup = document.getElementById('est-blood').value;
+  s.address = document.getElementById('est-addr').value;
+  const newParentId = document.getElementById('est-parent').value || null;
+  if (newParentId !== s.parentId) {
+    // Remove from old parent
+    if (s.parentId) {
+      const oldPar = data.users.find(u => u.id === s.parentId);
+      if (oldPar && oldPar.childIds) oldPar.childIds = oldPar.childIds.filter(c => c !== sid);
+    }
+    // Add to new parent
+    if (newParentId) {
+      const newPar = data.users.find(u => u.id === newParentId);
+      if (newPar) { if (!newPar.childIds) newPar.childIds = []; newPar.childIds.push(sid); }
+    }
+    s.parentId = newParentId;
+  }
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Student updated!', 'success');
+  renderStudents();
+}
+
+function deleteStudent(sid) {
+  if (!Session.canDelete()) { showToast('Only Super Admin can permanently delete records', 'error'); return; }
+  const s = DB.getStudent(sid);
+  confirmDialog(`Delete student "${s.name}"? This cannot be undone.`, () => {
+    const data = DB.get();
+    const stu = data.students.find(x => x.id === sid);
+    if (stu) stu.deleted = true;
+    DB.commit();
+    DB.log(Session.current().id, 'DELETE_STUDENT', `Deleted ${stu.name}`);
+    showToast('Student deleted', 'warning');
+    renderStudents();
+  });
+}
+
+// ---- Classes ----
+function renderClasses() {
+  const data = DB.get();
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+  const classes = myClassId ? data.classes.filter(c => c.id === myClassId) : data.classes;
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-school" style="color:#10b981"></i> Classes (${classes.length})</div>
+        ${!isSubAdmin ? `<button class="btn btn-primary" onclick="openAddClassModal()"><i class="fas fa-plus"></i> Add Class</button>` : ''}
       </div>
       <div class="grid-3">
-        <div class="form-group"><label class="form-label">Score (0–100) *</label><input id="ag-score" type="number" min="0" max="100" class="form-input" placeholder="85"/></div>
-        <div class="form-group"><label class="form-label">Term *</label>
-          <select id="ag-term" class="form-select"><option>Term 1</option><option>Term 2</option><option>Term 3</option><option>Final</option></select></div>
-        <div class="form-group"><label class="form-label">Date</label><input id="ag-date" type="date" class="form-input" value="${DB.today()}"/></div>
-      </div>
-      <div class="form-group"><label class="form-label">Teacher Comment</label>
-        <input id="ag-comment" class="form-input" placeholder="e.g. Excellent performance!"/></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-grade')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewGrade()">Save Grade</button>`);
-    openModal('modal-add-grade');
-  },
-
-  saveNewGrade() {
-    const sid=document.getElementById('ag-student')?.value;
-    const subj=document.getElementById('ag-subject')?.value.trim();
-    const score=parseInt(document.getElementById('ag-score')?.value);
-    const term=document.getElementById('ag-term')?.value;
-    if(!sid||!subj||isNaN(score)){showToast('Student, subject and score are required.','error');return;}
-    if(score<0||score>100){showToast('Score must be 0–100.','error');return;}
-    const grades=DB.getGrades();
-    grades.push({id:DB.uid(),studentId:sid,subject:subj,score,term,
-      comment:document.getElementById('ag-comment')?.value.trim()||'',
-      date:document.getElementById('ag-date')?.value||DB.today(),
-      createdAt:new Date().toISOString()});
-    DB.saveGrades(grades);
-    closeModal('modal-add-grade');
-    showToast('Grade added!');
-    this.renderGrades();
-  },
-
-  openEditGradeModal(id) {
-    const g=DB.getGrades().find(x=>x.id===id);
-    if(!g)return;
-    buildModal('modal-edit-grade','Edit Grade', `
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Score (0–100)</label><input id="eg-score" type="number" min="0" max="100" class="form-input" value="${g.score}"/></div>
-        <div class="form-group"><label class="form-label">Term</label>
-          <select id="eg-term" class="form-select">${['Term 1','Term 2','Term 3','Final'].map(t=>`<option${t===g.term?' selected':''}>${t}</option>`).join('')}</select></div>
-      </div>
-      <div class="form-group"><label class="form-label">Comment</label><input id="eg-comment" class="form-input" value="${g.comment||''}"/></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-edit-grade')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveEditGrade('${id}')">Update</button>`);
-    openModal('modal-edit-grade');
-  },
-
-  saveEditGrade(id) {
-    const score=parseInt(document.getElementById('eg-score')?.value);
-    if(isNaN(score)||score<0||score>100){showToast('Valid score 0–100 required.','error');return;}
-    const grades=DB.getGrades();
-    const idx=grades.findIndex(g=>g.id===id);
-    if(idx<0)return;
-    grades[idx]={...grades[idx],score,term:document.getElementById('eg-term')?.value,comment:document.getElementById('eg-comment')?.value.trim()||''};
-    DB.saveGrades(grades);
-    closeModal('modal-edit-grade');
-    showToast('Grade updated!');
-    this.renderGrades();
-  },
-
-  deleteGrade(id) {
-    if(!confirm('Delete this grade entry?'))return;
-    DB.saveGrades(DB.getGrades().filter(g=>g.id!==id));
-    showToast('Grade deleted.','info');
-    this.renderGrades();
-  },
-
-  // ════════════════════════════════════════════════
-  //  ATTENDANCE
-  // ════════════════════════════════════════════════
-  renderAttendance() {
-    const students=DB.getStudents();
-    const classes=DB.getClasses();
-    const el=document.getElementById('admin-content');
-    el.innerHTML=`
-      <div class="section-header">
-        <div><div class="section-title">Attendance Management</div><div class="section-sub">Mark and review daily attendance</div></div>
-      </div>
-      <!-- Controls -->
-      <div class="card p-4 mb-5 flex flex-wrap gap-3 items-center no-print">
-        <div class="flex items-center gap-2">
-          <label class="form-label mb-0">Date:</label>
-          <input id="att-date" type="date" class="form-input" style="width:160px" value="${DB.today()}" onchange="Admin.loadAttendanceDate()"/>
-        </div>
-        <select id="att-class" class="form-select" style="width:200px" onchange="Admin.loadAttendanceDate()">
-          <option value="">All Classes</option>${classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}
-        </select>
-        <button class="btn btn-success" onclick="Admin.markAllPresent()"><i class="fas fa-check-double mr-1"></i>Mark All Present</button>
-        <button class="btn btn-primary" onclick="Admin.saveAttendanceBatch()"><i class="fas fa-save mr-1"></i>Save</button>
-      </div>
-      <div class="card p-5" id="att-table-wrap">
-        <div class="text-slate-400 text-sm text-center py-8">Select a date to manage attendance.</div>
-      </div>
-      <!-- Summary -->
-      <div class="card p-5 mt-5">
-        <h3 class="font-bold text-slate-800 mb-4">Attendance Summary (Last 30 Days)</h3>
-        <div class="table-wrap">
-          <table><thead><tr><th>Student</th><th>Class</th><th>Present</th><th>Absent</th><th>Late</th><th>Rate</th></tr></thead>
-          <tbody>${students.map(st=>{
-            const att=DB.attSummary(DB.getStudentAttendance(st.id));
-            const cls=classes.find(c=>c.id===st.classId);
-            return `<tr>
-              <td><div class="flex items-center gap-2">${avatarHTML(st.name,28,`av-${st.color||'blue'}`)}<span class="text-sm font-600 text-slate-800">${st.name}</span></div></td>
-              <td>${cls?`<span class="badge badge-blue">${cls.name}</span>`:'—'}</td>
-              <td><span class="text-green-600 font-700">${att.present}</span></td>
-              <td><span class="text-red-500 font-700">${att.absent}</span></td>
-              <td><span class="text-yellow-600 font-700">${att.late}</span></td>
-              <td>
-                <div class="flex items-center gap-2">
-                  <div class="progress-bar" style="width:80px"><div class="progress-fill" style="width:${att.pct}%;background:${att.pct>=85?'#16a34a':att.pct>=70?'#d97706':'#dc2626'}"></div></div>
-                  <span class="text-sm font-700 ${att.pct>=85?'text-green-600':att.pct>=70?'text-yellow-600':'text-red-600'}">${att.pct}%</span>
-                </div>
-              </td>
-            </tr>`;
-          }).join('')}</tbody>
-        </table></div>
-      </div>`;
-    this.loadAttendanceDate();
-  },
-
-  loadAttendanceDate() {
-    const date=document.getElementById('att-date')?.value||DB.today();
-    const clsFilter=document.getElementById('att-class')?.value||'';
-    let students=DB.getStudents();
-    if(clsFilter) students=students.filter(s=>s.classId===clsFilter);
-    const attendance=DB.getAttendance();
-    const classes=DB.getClasses();
-    const wrap=document.getElementById('att-table-wrap');
-    if(!wrap)return;
-    if(!students.length){wrap.innerHTML='<p class="text-slate-400 text-sm text-center py-8">No students found.</p>';return;}
-    wrap.innerHTML=`<div class="flex items-center justify-between mb-4"><h3 class="font-bold text-slate-800">Attendance – ${DB.fmt(date)}</h3><span class="text-sm text-slate-400">${students.length} students</span></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Note</th></tr></thead>
-        <tbody>${students.map(st=>{
-          const rec=attendance.find(a=>a.studentId===st.id&&a.date===date);
-          const cls=classes.find(c=>c.id===st.classId);
-          return `<tr>
-            <td><div class="flex items-center gap-3">${avatarHTML(st.name,30,`av-${st.color||'blue'}`)}<span class="text-sm font-600 text-slate-800">${st.name}</span></div></td>
-            <td>${cls?cls.name:'—'}</td>
-            <td><div class="flex gap-2">
-              ${['present','absent','late','holiday'].map(s=>`
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" name="att_${st.id}" value="${s}" ${rec?.status===s?'checked':''} class="cursor-pointer"/>
-                  <span class="text-xs font-600 capitalize ${s==='present'?'text-green-600':s==='absent'?'text-red-500':s==='late'?'text-yellow-600':'text-slate-400'}">${s}</span>
-                </label>`).join('')}
-            </div></td>
-            <td><input type="text" id="att-note-${st.id}" class="form-input" style="font-size:12px;padding:5px 10px" placeholder="Note…" value="${rec?.note||''}"/></td>
-          </tr>`;
-        }).join('')}
-      </tbody></table></div>`;
-  },
-
-  markAllPresent() {
-    document.querySelectorAll('[name^="att_"]').forEach(r=>{ if(r.value==='present') r.checked=true; });
-  },
-
-  saveAttendanceBatch() {
-    const date=document.getElementById('att-date')?.value||DB.today();
-    const clsFilter=document.getElementById('att-class')?.value||'';
-    let students=DB.getStudents();
-    if(clsFilter) students=students.filter(s=>s.classId===clsFilter);
-    let attendance=DB.getAttendance().filter(a=>!(a.date===date&&students.some(s=>s.id===a.studentId)));
-    students.forEach(st=>{
-      const radios=document.querySelectorAll(`[name="att_${st.id}"]`);
-      let status='';
-      radios.forEach(r=>{ if(r.checked) status=r.value; });
-      if(status){
-        const note=document.getElementById(`att-note-${st.id}`)?.value||'';
-        attendance.push({id:DB.uid(),studentId:st.id,date,status,note});
-      }
-    });
-    DB.saveAttendance(attendance);
-    showToast('Attendance saved!');
-  },
-
-  // ════════════════════════════════════════════════
-  //  GROWTH
-  // ════════════════════════════════════════════════
-  renderGrowth() {
-    const students=DB.getStudents();
-    const el=document.getElementById('admin-content');
-    el.innerHTML=`
-      <div class="section-header">
-        <div><div class="section-title">Growth Tracker</div><div class="section-sub">Height &amp; weight records for all students</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddGrowthModal()"><i class="fas fa-plus"></i> Log Entry</button>
-      </div>
-      <!-- Student selector -->
-      <div class="card p-4 mb-5 flex flex-wrap gap-3 items-center no-print">
-        <select id="gr-stu-sel" class="form-select" style="width:220px" onchange="Admin.loadGrowthStudent()">
-          <option value="">Select Student</option>${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
-        </select>
-      </div>
-      <div id="growth-detail">
-        <div class="card p-10 text-center text-slate-400">Select a student to view growth data.</div>
-      </div>`;
-  },
-
-  loadGrowthStudent() {
-    const sid=document.getElementById('gr-stu-sel')?.value;
-    const detail=document.getElementById('growth-detail');
-    if(!sid){detail.innerHTML='<div class="card p-10 text-center text-slate-400">Select a student to view growth data.</div>';return;}
-    const st=DB.getStudent(sid);
-    const growth=DB.getStudentGrowth(sid);
-    const latest=growth[growth.length-1];
-    const prev=growth[growth.length-2];
-    const bmiVal=latest?DB.bmi(latest.height,latest.weight):null;
-    const bmiInfo=bmiVal?DB.bmiLabel(bmiVal):null;
-    const hDiff=latest&&prev?(latest.height-prev.height).toFixed(1):null;
-    const wDiff=latest&&prev?(latest.weight-prev.weight).toFixed(1):null;
-    detail.innerHTML=`
-      <div class="grid-4 mb-5">
-        <div class="stat-card text-center"><div class="text-2xl font-black text-slate-800">${latest?latest.height+' cm':'—'}</div><div class="text-slate-400 text-sm mt-1">Height ${hDiff?`<span class="text-green-500">+${hDiff}</span>`:''}</div></div>
-        <div class="stat-card text-center"><div class="text-2xl font-black text-slate-800">${latest?latest.weight+' kg':'—'}</div><div class="text-slate-400 text-sm mt-1">Weight ${wDiff?`<span class="text-blue-500">+${wDiff}</span>`:''}</div></div>
-        <div class="stat-card text-center"><div class="text-2xl font-black" style="color:${bmiInfo?bmiInfo.color:'#64748b'}">${bmiVal||'—'}</div><div class="text-slate-400 text-sm mt-1">BMI${bmiInfo?' · '+bmiInfo.label:''}</div></div>
-        <div class="stat-card text-center"><div class="text-2xl font-black text-slate-800">${growth.length}</div><div class="text-slate-400 text-sm mt-1">Records</div></div>
-      </div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-        <div class="card p-5"><h3 class="font-bold text-slate-800 mb-3">Height (cm)</h3><div style="height:180px"><canvas id="chart-growth-h"></canvas></div></div>
-        <div class="card p-5"><h3 class="font-bold text-slate-800 mb-3">Weight (kg)</h3><div style="height:180px"><canvas id="chart-growth-w"></canvas></div></div>
-      </div>
-      <div class="card p-5">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-slate-800">Growth Records – ${st.name}</h3>
-          <button class="btn btn-sm btn-primary" onclick="Admin.openAddGrowthModal('${sid}')"><i class="fas fa-plus mr-1"></i>Add</button>
-        </div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Note</th><th></th></tr></thead>
-          <tbody>${growth.slice().reverse().map(g=>{
-            const b=DB.bmi(g.height,g.weight);
-            const bi=b?DB.bmiLabel(b):null;
-            return `<tr>
-              <td>${DB.fmt(g.date)}</td>
-              <td><span class="font-700">${g.height} cm</span></td>
-              <td><span class="font-700">${g.weight} kg</span></td>
-              <td>${b?`<span style="color:${bi.color};font-weight:700">${b} <span style="font-size:11px">(${bi.label})</span></span>`:'—'}</td>
-              <td><span class="text-slate-500 text-sm">${g.note||'—'}</span></td>
-              <td><button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteGrowth('${g.id}','${sid}')"><i class="fas fa-trash text-red-400"></i></button></td>
-            </tr>`;
-          }).join('')}
-          ${!growth.length?`<tr><td colspan="6" class="text-center text-slate-400 py-8">No records yet.</td></tr>`:''}</tbody>
-        </table></div>
-      </div>`;
-    if(growth.length){
-      setTimeout(()=>{
-        makeLineChart('chart-growth-h',growth.map(g=>DB.fmtShort(g.date)),[{label:'Height (cm)',data:growth.map(g=>g.height),borderColor:'#6366f1',backgroundColor:'#6366f122',fill:true,tension:.4,pointRadius:4}]);
-        makeLineChart('chart-growth-w',growth.map(g=>DB.fmtShort(g.date)),[{label:'Weight (kg)',data:growth.map(g=>g.weight),borderColor:'#10b981',backgroundColor:'#10b98122',fill:true,tension:.4,pointRadius:4}]);
-      },100);
-    }
-  },
-
-  openAddGrowthModal(preStudentId='') {
-    const students=DB.getStudents();
-    buildModal('modal-add-growth','Log Growth Entry',`
-      <div class="form-group"><label class="form-label">Student *</label>
-        <select id="gw-student" class="form-select"><option value="">Select Student</option>
-          ${students.map(s=>`<option value="${s.id}"${s.id===preStudentId?' selected':''}>${s.name}</option>`).join('')}
-        </select></div>
-      <div class="form-group"><label class="form-label">Date *</label><input id="gw-date" type="date" class="form-input" value="${DB.today()}"/></div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Height (cm) *</label><input id="gw-height" type="number" step="0.1" class="form-input" placeholder="120.5"/></div>
-        <div class="form-group"><label class="form-label">Weight (kg) *</label><input id="gw-weight" type="number" step="0.1" class="form-input" placeholder="25.5"/></div>
-      </div>
-      <div class="form-group"><label class="form-label">Note</label><input id="gw-note" class="form-input" placeholder="e.g. Annual check-up"/></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-growth')">Cancel</button>
-       <button class="btn btn-success" onclick="Admin.saveNewGrowth()">Save Entry</button>`);
-    openModal('modal-add-growth');
-  },
-
-  saveNewGrowth() {
-    const sid=document.getElementById('gw-student')?.value;
-    const h=parseFloat(document.getElementById('gw-height')?.value);
-    const w=parseFloat(document.getElementById('gw-weight')?.value);
-    const date=document.getElementById('gw-date')?.value;
-    if(!sid||!h||!w||!date){showToast('Student, date, height and weight required.','error');return;}
-    const growth=DB.getGrowth();
-    growth.push({id:DB.uid(),studentId:sid,date,height:h,weight:w,note:document.getElementById('gw-note')?.value.trim()||'',createdAt:new Date().toISOString()});
-    DB.saveGrowth(growth);
-    closeModal('modal-add-growth');
-    showToast('Growth entry saved!');
-    const sel=document.getElementById('gr-stu-sel');
-    if(sel&&sel.value===sid) this.loadGrowthStudent();
-    else this.renderGrowth();
-  },
-
-  deleteGrowth(gid, sid) {
-    if(!confirm('Delete this growth record?'))return;
-    DB.saveGrowth(DB.getGrowth().filter(g=>g.id!==gid));
-    showToast('Growth record deleted.','info');
-    this.loadGrowthStudent();
-  },
-
-  // ════════════════════════════════════════════════
-  //  ACTIVITIES
-  // ════════════════════════════════════════════════
-  renderActivities() {
-    const activities=DB.getActivities();
-    const students=DB.getStudents();
-    const el=document.getElementById('admin-content');
-    el.innerHTML=`
-      <div class="section-header">
-        <div><div class="section-title">Activities &amp; Clubs</div><div class="section-sub">${activities.length} enrollments</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddActivityModal()"><i class="fas fa-plus"></i> Add Activity</button>
-      </div>
-      <div class="card p-4 mb-5 flex flex-wrap gap-3 items-center no-print">
-        <select id="act-stu-filter" class="form-select" style="width:200px" onchange="Admin.filterActivities()">
-          <option value="">All Students</option>${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
-        </select>
-      </div>
-      <div class="card"><div class="table-wrap"><table id="activities-table">
-        <thead><tr><th>Student</th><th>Activity</th><th>Type</th><th>Schedule</th><th>Coach</th><th>Join Date</th><th></th></tr></thead>
-        <tbody id="activities-tbody"></tbody>
-      </table></div></div>`;
-    this._renderActivityRows(activities);
-  },
-
-  _renderActivityRows(activities) {
-    const students=DB.getStudents();
-    const tbody=document.getElementById('activities-tbody');
-    if(!tbody)return;
-    if(!activities.length){tbody.innerHTML=`<tr><td colspan="7" class="text-center text-slate-400 py-10">No activities found.</td></tr>`;return;}
-    const typeColors={Sports:'badge-green',Academic:'badge-blue',Arts:'badge-purple',Music:'badge-yellow',Other:'badge-gray'};
-    tbody.innerHTML=activities.map(a=>{
-      const st=students.find(s=>s.id===a.studentId);
-      return `<tr>
-        <td><div class="flex items-center gap-2">${st?avatarHTML(st.name,28,`av-${st.color||'blue'}`):''}<span class="text-sm font-600 text-slate-800">${st?st.name:'Unknown'}</span></div></td>
-        <td><span class="font-700 text-slate-800">${a.name}</span></td>
-        <td><span class="badge ${typeColors[a.type]||'badge-gray'}">${a.type}</span></td>
-        <td><span class="text-sm text-slate-500">${a.schedule||'—'}</span></td>
-        <td><span class="text-sm text-slate-500">${a.coach||'—'}</span></td>
-        <td><span class="text-sm text-slate-400">${DB.fmt(a.joinDate)}</span></td>
-        <td><button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteActivity('${a.id}')"><i class="fas fa-trash text-red-400"></i></button></td>
-      </tr>`;
-    }).join('');
-  },
-
-  filterActivities() {
-    const sid=document.getElementById('act-stu-filter')?.value||'';
-    let acts=DB.getActivities();
-    if(sid) acts=acts.filter(a=>a.studentId===sid);
-    this._renderActivityRows(acts);
-  },
-
-  openAddActivityModal() {
-    const students=DB.getStudents();
-    buildModal('modal-add-activity','Enroll in Activity',`
-      <div class="form-group"><label class="form-label">Student *</label>
-        <select id="aa-student" class="form-select"><option value="">Select Student</option>
-          ${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
-        </select></div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Activity Name *</label><input id="aa-name" class="form-input" placeholder="e.g. Swimming"/></div>
-        <div class="form-group"><label class="form-label">Type</label>
-          <select id="aa-type" class="form-select"><option>Sports</option><option>Academic</option><option>Arts</option><option>Music</option><option>Other</option></select></div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Schedule</label><input id="aa-schedule" class="form-input" placeholder="Mon/Wed 3pm"/></div>
-        <div class="form-group"><label class="form-label">Coach/Instructor</label><input id="aa-coach" class="form-input" placeholder="Coach Name"/></div>
-      </div>
-      <div class="form-group"><label class="form-label">Join Date</label><input id="aa-join" type="date" class="form-input" value="${DB.today()}"/></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-activity')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewActivity()">Enroll</button>`);
-    openModal('modal-add-activity');
-  },
-
-  saveNewActivity() {
-    const sid=document.getElementById('aa-student')?.value;
-    const name=document.getElementById('aa-name')?.value.trim();
-    if(!sid||!name){showToast('Student and activity name required.','error');return;}
-    const activities=DB.getActivities();
-    activities.push({id:DB.uid(),studentId:sid,name,type:document.getElementById('aa-type')?.value||'Other',schedule:document.getElementById('aa-schedule')?.value.trim()||'',coach:document.getElementById('aa-coach')?.value.trim()||'',joinDate:document.getElementById('aa-join')?.value||DB.today()});
-    DB.saveActivities(activities);
-    closeModal('modal-add-activity');
-    showToast('Activity enrolled!');
-    this.renderActivities();
-  },
-
-  deleteActivity(id) {
-    if(!confirm('Remove this activity enrollment?'))return;
-    DB.saveActivities(DB.getActivities().filter(a=>a.id!==id));
-    showToast('Activity removed.','info');
-    this.renderActivities();
-  },
-
-  // ════════════════════════════════════════════════
-  //  ANNOUNCEMENTS
-  // ════════════════════════════════════════════════
-  renderAnnouncements() {
-    const anns=DB.getAnnouncements().slice().sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
-    const el=document.getElementById('admin-content');
-    const typeColors={Event:'badge-green',Meeting:'badge-blue',Academic:'badge-purple',Health:'badge-red',General:'badge-gray'};
-    el.innerHTML=`
-      <div class="section-header">
-        <div><div class="section-title">Announcements</div><div class="section-sub">Communicate with parents</div></div>
-        <button class="btn btn-primary" onclick="Admin.openAddAnnouncementModal()"><i class="fas fa-plus"></i> New Announcement</button>
-      </div>
-      <div class="space-y-4">
-        ${anns.map(a=>`
-          <div class="card p-5">
-            <div class="flex items-start justify-between">
-              <div class="flex-1">
-                <div class="flex items-center gap-3 mb-2">
-                  <span class="badge ${typeColors[a.type]||'badge-gray'}">${a.type}</span>
-                  <span class="text-slate-400 text-xs">${DB.fmt(a.createdAt)}</span>
-                  ${a.active?'<span class="badge badge-green">Active</span>':'<span class="badge badge-gray">Inactive</span>'}
-                </div>
-                <div class="font-black text-slate-800 text-base mb-1">${a.title}</div>
-                <div class="text-slate-500 text-sm">${a.body}</div>
-              </div>
-              <div class="flex gap-2 ml-4 shrink-0">
-                <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.toggleAnnouncement('${a.id}')" title="${a.active?'Deactivate':'Activate'}"><i class="fas fa-${a.active?'eye-slash':'eye'} text-slate-500"></i></button>
-                <button class="btn btn-ghost btn-sm btn-icon" onclick="Admin.deleteAnnouncement('${a.id}')"><i class="fas fa-trash text-red-400"></i></button>
+        ${classes.map(cls => {
+          const teacher = DB.getUser(cls.teacherId);
+          const students = DB.getStudents(cls.id);
+          return `
+          <div class="card" style="cursor:pointer;border:2px solid #e2e8f0;padding:20px" onclick="">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+              <div class="stat-icon" style="background:#d1fae5;margin-bottom:0"><i class="fas fa-school" style="color:#10b981"></i></div>
+              <div>
+                <div style="font-size:16px;font-weight:800">${cls.name}</div>
+                <div class="text-muted">Grade ${cls.grade} · Section ${cls.section}</div>
               </div>
             </div>
-          </div>`).join('')}
-        ${!anns.length?'<div class="empty-state"><div class="icon">📢</div><h3>No announcements yet</h3><p>Create one to communicate with parents.</p></div>':''}
-      </div>`;
-  },
+            <div style="display:flex;justify-content:space-between;margin-bottom:12px">
+              <div><div style="font-size:22px;font-weight:800;color:#6366f1">${students.length}</div><div class="text-muted">Students</div></div>
+              <div><div style="font-size:22px;font-weight:800;color:#10b981">${cls.subjects.length}</div><div class="text-muted">Subjects</div></div>
+              <div><div style="font-size:22px;font-weight:800;color:#f59e0b">${cls.capacity}</div><div class="text-muted">Capacity</div></div>
+            </div>
+            <div style="padding:10px;background:#f8fafc;border-radius:10px;margin-bottom:12px">
+              <div style="font-size:12px;color:#64748b;margin-bottom:4px">Class Teacher</div>
+              ${teacher ? `<div style="font-weight:600">${teacher.name}</div>` : '<div style="color:#94a3b8">Not assigned</div>'}
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:8px">Subjects</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${cls.subjects.map(sub => `<span class="badge badge-blue" style="font-size:11px">${sub}</span>`).join('')}
+            </div>
+            ${!isSubAdmin ? `
+            <div style="display:flex;gap:8px;margin-top:16px">
+              <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation();openEditClassModal('${cls.id}')"><i class="fas fa-edit"></i> Edit</button>
+              ${Session.canDelete() ? `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteClass('${cls.id}')"><i class="fas fa-trash"></i></button>` : ''}
+            </div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
 
-  openAddAnnouncementModal() {
-    buildModal('modal-add-ann','New Announcement',`
-      <div class="form-group"><label class="form-label">Title *</label><input id="an-title" class="form-input" placeholder="Announcement title"/></div>
-      <div class="form-group"><label class="form-label">Type</label>
-        <select id="an-type" class="form-select"><option>Event</option><option>Meeting</option><option>Academic</option><option>Health</option><option>General</option></select></div>
-      <div class="form-group"><label class="form-label">Message *</label><textarea id="an-body" class="form-textarea" rows="4" placeholder="Write your message…"></textarea></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal('modal-add-ann')">Cancel</button>
-       <button class="btn btn-primary" onclick="Admin.saveNewAnnouncement()"><i class="fas fa-bullhorn mr-1"></i>Publish</button>`);
-    openModal('modal-add-ann');
-  },
+  renderLayout('classes', content, 'Classes');
+}
 
-  saveNewAnnouncement() {
-    const title=document.getElementById('an-title')?.value.trim();
-    const body=document.getElementById('an-body')?.value.trim();
-    if(!title||!body){showToast('Title and message required.','error');return;}
-    const anns=DB.getAnnouncements();
-    anns.push({id:DB.uid(),title,body,type:document.getElementById('an-type')?.value||'General',active:true,createdAt:new Date().toISOString()});
-    DB.saveAnnouncements(anns);
-    closeModal('modal-add-ann');
-    showToast('Announcement published!');
-    this.renderAnnouncements();
-  },
+function openAddClassModal() {
+  const data = DB.get();
+  const teachers = DB.getSubAdmins();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Add New Class</h2>
+        <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Class Name *</label>
+            <input class="form-control" id="cls-name" placeholder="e.g. Grade 5-A"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Grade *</label>
+            <input class="form-control" id="cls-grade" placeholder="e.g. 5"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <input class="form-control" id="cls-section" placeholder="e.g. A"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Capacity</label>
+            <input class="form-control" id="cls-cap" type="number" value="30"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Class Teacher</label>
+          <select class="form-control" id="cls-teacher">
+            <option value="">None</option>
+            ${teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subjects (comma-separated)</label>
+          <input class="form-control" id="cls-subjects" placeholder="Mathematics, English, Science"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewClass()"><i class="fas fa-save"></i> Add Class</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
 
-  toggleAnnouncement(id) {
-    const anns=DB.getAnnouncements();
-    const idx=anns.findIndex(a=>a.id===id);
-    if(idx>=0){anns[idx].active=!anns[idx].active;DB.saveAnnouncements(anns);showToast('Updated.');this.renderAnnouncements();}
-  },
+function saveNewClass() {
+  const data = DB.get();
+  const name = document.getElementById('cls-name').value.trim();
+  const grade = document.getElementById('cls-grade').value.trim();
+  if (!name || !grade) { showToast('Name and grade required', 'error'); return; }
+  const cls = {
+    id: DB.genId('cls'), name, grade,
+    section: document.getElementById('cls-section').value,
+    capacity: parseInt(document.getElementById('cls-cap').value) || 30,
+    teacherId: document.getElementById('cls-teacher').value || null,
+    subjects: document.getElementById('cls-subjects').value.split(',').map(s => s.trim()).filter(Boolean)
+  };
+  data.classes.push(cls);
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Class added!', 'success');
+  renderClasses();
+}
 
-  deleteAnnouncement(id) {
-    if(!confirm('Delete this announcement?'))return;
-    DB.saveAnnouncements(DB.getAnnouncements().filter(a=>a.id!==id));
-    showToast('Deleted.','info');
-    this.renderAnnouncements();
-  },
-};
+function openEditClassModal(clsId) {
+  const data = DB.get();
+  const cls = data.classes.find(c => c.id === clsId);
+  if (!cls) return;
+  const teachers = DB.getSubAdmins();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Edit Class</h2>
+        <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Class Name</label>
+            <input class="form-control" id="ecls-name" value="${cls.name}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Grade</label>
+            <input class="form-control" id="ecls-grade" value="${cls.grade}"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <input class="form-control" id="ecls-section" value="${cls.section}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Capacity</label>
+            <input class="form-control" id="ecls-cap" type="number" value="${cls.capacity}"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Class Teacher</label>
+          <select class="form-control" id="ecls-teacher">
+            <option value="">None</option>
+            ${teachers.map(t => `<option value="${t.id}" ${cls.teacherId===t.id?'selected':''}>${t.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subjects (comma-separated)</label>
+          <input class="form-control" id="ecls-subjects" value="${cls.subjects.join(', ')}"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditClass('${clsId}')">Save Changes</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEditClass(clsId) {
+  const data = DB.get();
+  const cls = data.classes.find(c => c.id === clsId);
+  if (!cls) return;
+  cls.name = document.getElementById('ecls-name').value.trim() || cls.name;
+  cls.grade = document.getElementById('ecls-grade').value;
+  cls.section = document.getElementById('ecls-section').value;
+  cls.capacity = parseInt(document.getElementById('ecls-cap').value) || cls.capacity;
+  cls.teacherId = document.getElementById('ecls-teacher').value || null;
+  cls.subjects = document.getElementById('ecls-subjects').value.split(',').map(s => s.trim()).filter(Boolean);
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Class updated!', 'success');
+  renderClasses();
+}
+
+function deleteClass(clsId) {
+  if (!Session.canDelete()) return;
+  confirmDialog('Delete this class? Students will be unassigned.', () => {
+    const data = DB.get();
+    data.classes = data.classes.filter(c => c.id !== clsId);
+    data.students.forEach(s => { if (s.classId === clsId) s.classId = null; });
+    DB.commit();
+    showToast('Class deleted', 'warning');
+    renderClasses();
+  });
+}
+
+// ---- Attendance ----
+let attDate = new Date().toISOString().split('T')[0];
+let attClassFilter = '';
+
+function renderAttendance() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const data = DB.get();
+  const myClassId = isSubAdmin ? user.assignedClass : attClassFilter;
+  const classes = isSubAdmin ? [DB.getClass(myClassId)].filter(Boolean) : data.classes;
+
+  const students = DB.getStudents(myClassId || null);
+  const existingAtt = DB.getAttendanceByClass(myClassId || null, attDate);
+
+  const getStatus = (sid) => {
+    const rec = existingAtt.find(a => a.studentId === sid);
+    return rec ? rec.status : null;
+  };
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar-check" style="color:#10b981"></i> Daily Attendance</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          ${!isSubAdmin ? `<select class="form-control" style="width:160px" onchange="attClassFilter=this.value;renderAttendance()">
+            <option value="">All Classes</option>
+            ${data.classes.map(c => `<option value="${c.id}" ${attClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+          </select>` : ''}
+          <input type="date" class="form-control" style="width:160px" value="${attDate}" onchange="attDate=this.value;renderAttendance()"/>
+          <button class="btn btn-success" onclick="markAllPresent()"><i class="fas fa-check-double"></i> All Present</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Student</th><th>Class</th><th>Present</th><th>Absent</th><th>Late</th></tr>
+          </thead>
+          <tbody>
+            ${students.map(s => {
+              const cls = DB.getClass(s.classId);
+              const status = getStatus(s.id);
+              return `<tr id="att-row-${s.id}">
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    ${avatarHtml(s.name, '#6366f1')}
+                    <strong>${s.name}</strong>
+                  </div>
+                </td>
+                <td>${cls ? cls.name : '-'}</td>
+                <td><button class="btn btn-xs ${status==='present'?'btn-success':'btn-secondary'}" onclick="markAtt('${s.id}','present')"><i class="fas fa-check"></i>${status==='present'?' ✓':''}</button></td>
+                <td><button class="btn btn-xs ${status==='absent'?'btn-danger':'btn-secondary'}" onclick="markAtt('${s.id}','absent')"><i class="fas fa-times"></i>${status==='absent'?' ✓':''}</button></td>
+                <td><button class="btn btn-xs ${status==='late'?'btn-warning':'btn-secondary'}" onclick="markAtt('${s.id}','late')"><i class="fas fa-clock"></i>${status==='late'?' ✓':''}</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    ${myClassId || attClassFilter ? '' : ''}
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px">Monthly Summary</div>
+      ${students.slice(0,8).map(s => {
+        const att = DB.getAttendanceSummary(s.id);
+        return `<div class="flex-between" style="margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:10px;min-width:180px">
+            ${avatarHtml(s.name, '#6366f1')}
+            <span style="font-size:13px;font-weight:600">${s.name}</span>
+          </div>
+          <div style="flex:1;margin:0 16px">${scoreBarHtml(att.present, att.total || 1)}</div>
+          <span class="badge ${att.pct>=90?'badge-green':att.pct>=75?'badge-yellow':'badge-red'}">${att.pct}%</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  renderLayout('attendance', content, 'Attendance');
+}
+
+function markAtt(sid, status) {
+  const data = DB.get();
+  const user = Session.current();
+  const existing = data.attendance.find(a => a.studentId === sid && a.date === attDate);
+  if (existing) {
+    existing.status = status;
+    existing.markedBy = user.id;
+  } else {
+    const stu = DB.getStudent(sid);
+    data.attendance.push({ id: DB.genId('a'), studentId: sid, classId: stu ? stu.classId : null, date: attDate, status, markedBy: user.id });
+  }
+  DB.commit();
+  renderAttendance();
+}
+
+function markAllPresent() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : attClassFilter;
+  const students = DB.getStudents(myClassId || null);
+  const data = DB.get();
+  students.forEach(s => {
+    const existing = data.attendance.find(a => a.studentId === s.id && a.date === attDate);
+    if (existing) existing.status = 'present';
+    else data.attendance.push({ id: DB.genId('a'), studentId: s.id, classId: s.classId, date: attDate, status: 'present', markedBy: user.id });
+  });
+  DB.commit();
+  showToast('All students marked present!', 'success');
+  renderAttendance();
+}
+
+// ---- Grades ----
+let gradesClassFilter = '';
+let gradesTerm = 'Term 1';
+
+function renderGrades() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const data = DB.get();
+  const myClassId = isSubAdmin ? user.assignedClass : gradesClassFilter;
+  const students = DB.getStudents(myClassId || null);
+  const terms = ['Term 1', 'Term 2', 'Term 3'];
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-star" style="color:#6366f1"></i> Grades Management</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${!isSubAdmin ? `<select class="form-control" style="width:150px" onchange="gradesClassFilter=this.value;renderGrades()">
+            <option value="">All Classes</option>
+            ${data.classes.map(c => `<option value="${c.id}" ${gradesClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+          </select>` : ''}
+          <select class="form-control" style="width:120px" onchange="gradesTerm=this.value;renderGrades()">
+            ${terms.map(t => `<option ${gradesTerm===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+          <button class="btn btn-primary" onclick="openBulkGradeModal()"><i class="fas fa-plus"></i> Add Grades</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Student</th><th>Class</th><th>Subject</th><th>Score</th><th>Grade</th><th>Comment</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${(() => {
+              const grades = data.grades.filter(g => students.some(s => s.id === g.studentId) && g.term === gradesTerm);
+              if (!grades.length) return `<tr><td colspan="7"><div class="empty-state"><i class="fas fa-star"></i><h3>No grades for ${gradesTerm}</h3></div></td></tr>`;
+              return grades.map(g => {
+                const stu = DB.getStudent(g.studentId);
+                const cls = stu ? DB.getClass(stu.classId) : null;
+                return `<tr>
+                  <td>${stu ? stu.name : '-'}</td>
+                  <td>${cls ? `<span class="badge badge-blue">${cls.name}</span>` : '-'}</td>
+                  <td><strong>${g.subject}</strong></td>
+                  <td>${scoreBarHtml(g.score, g.maxScore)}</td>
+                  <td><span class="grade-badge ${gradeColor(g.grade)}">${g.grade}</span></td>
+                  <td style="font-size:12px;max-width:200px">${g.teacherComment || '-'}</td>
+                  <td>
+                    <button class="btn btn-xs btn-secondary" onclick="openEditGradeModal('${g.id}')"><i class="fas fa-edit"></i></button>
+                    ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteGrade('${g.id}')"><i class="fas fa-trash"></i></button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('');
+            })()}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  renderLayout('grades', content, 'Grades');
+}
+
+function openAddGradeModal(studentId, classId) {
+  const cls = DB.getClass(classId);
+  const subjects = cls ? cls.subjects : ['Mathematics', 'English', 'Science'];
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Add Grade</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Subject *</label>
+          <select class="form-control" id="gr-subject">
+            ${subjects.map(s => `<option>${s}</option>`).join('')}
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+        <div class="form-group" id="gr-custom-wrap" style="display:none">
+          <label class="form-label">Custom Subject</label>
+          <input class="form-control" id="gr-custom-subject" placeholder="Subject name"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Score *</label>
+            <input class="form-control" id="gr-score" type="number" min="0" max="100" placeholder="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Max Score</label>
+            <input class="form-control" id="gr-max" type="number" value="100"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Term</label>
+            <select class="form-control" id="gr-term">
+              <option>Term 1</option><option>Term 2</option><option>Term 3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Year</label>
+            <input class="form-control" id="gr-year" value="2024"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Teacher Comment</label>
+          <textarea class="form-control" id="gr-comment" rows="2" placeholder="Optional comment"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewGrade('${studentId}','${classId}')">Save Grade</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.getElementById('gr-subject').onchange = function() {
+    document.getElementById('gr-custom-wrap').style.display = this.value === 'custom' ? 'block' : 'none';
+  };
+}
+
+function saveNewGrade(studentId, classId) {
+  const data = DB.get();
+  const subjectEl = document.getElementById('gr-subject');
+  const subject = subjectEl.value === 'custom' ? document.getElementById('gr-custom-subject').value.trim() : subjectEl.value;
+  const score = parseInt(document.getElementById('gr-score').value);
+  const maxScore = parseInt(document.getElementById('gr-max').value) || 100;
+  if (!subject || isNaN(score)) { showToast('Subject and score required', 'error'); return; }
+  const grade = DB.calcGrade(score, maxScore);
+  data.grades.push({
+    id: DB.genId('g'), studentId, classId,
+    term: document.getElementById('gr-term').value,
+    year: document.getElementById('gr-year').value,
+    subject, score, maxScore, grade,
+    teacherComment: document.getElementById('gr-comment').value,
+    date: new Date().toISOString().split('T')[0]
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Grade added!', 'success');
+  if (document.querySelector('.student-card')) openStudentProfile(studentId);
+  else renderGrades();
+}
+
+function openEditGradeModal(gid) {
+  const data = DB.get();
+  const g = data.grades.find(x => x.id === gid);
+  if (!g) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Edit Grade - ${g.subject}</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Score</label>
+            <input class="form-control" id="egr-score" type="number" value="${g.score}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Max Score</label>
+            <input class="form-control" id="egr-max" type="number" value="${g.maxScore}"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Teacher Comment</label>
+          <textarea class="form-control" id="egr-comment" rows="3">${g.teacherComment || ''}</textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditGrade('${gid}')">Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEditGrade(gid) {
+  const data = DB.get();
+  const g = data.grades.find(x => x.id === gid);
+  if (!g) return;
+  g.score = parseInt(document.getElementById('egr-score').value) || g.score;
+  g.maxScore = parseInt(document.getElementById('egr-max').value) || g.maxScore;
+  g.grade = DB.calcGrade(g.score, g.maxScore);
+  g.teacherComment = document.getElementById('egr-comment').value;
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Grade updated!', 'success');
+  renderGrades();
+}
+
+function deleteGrade(gid) {
+  if (!Session.canDelete()) return;
+  confirmDialog('Delete this grade record?', () => {
+    const data = DB.get();
+    data.grades = data.grades.filter(g => g.id !== gid);
+    DB.commit();
+    showToast('Grade deleted', 'warning');
+    renderGrades();
+  });
+}
+
+function openBulkGradeModal() {
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : gradesClassFilter;
+  const students = DB.getStudents(myClassId || null);
+  const cls = DB.getClass(myClassId);
+  const subjects = cls ? cls.subjects : ['Mathematics', 'English'];
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-lg">
+      <div class="modal-header"><h2 class="modal-title">Bulk Add Grades</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Subject</label>
+            <select class="form-control" id="bulk-sub">${subjects.map(s => `<option>${s}</option>`).join('')}</select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Term</label>
+            <select class="form-control" id="bulk-term"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top:16px">
+          <table>
+            <thead><tr><th>Student</th><th>Score (out of 100)</th><th>Comment</th></tr></thead>
+            <tbody>
+              ${students.map(s => `<tr>
+                <td>${s.name}</td>
+                <td><input class="form-control" id="bscore-${s.id}" type="number" min="0" max="100" placeholder="Score" style="width:80px"/></td>
+                <td><input class="form-control" id="bcomment-${s.id}" placeholder="Optional comment"/></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveBulkGrades(${JSON.stringify(students.map(s=>({id:s.id,classId:s.classId})))})">Save All</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveBulkGrades(students) {
+  const data = DB.get();
+  const subject = document.getElementById('bulk-sub').value;
+  const term = document.getElementById('bulk-term').value;
+  let count = 0;
+  students.forEach(st => {
+    const scoreEl = document.getElementById(`bscore-${st.id}`);
+    const commentEl = document.getElementById(`bcomment-${st.id}`);
+    if (scoreEl && scoreEl.value !== '') {
+      const score = parseInt(scoreEl.value);
+      const grade = DB.calcGrade(score, 100);
+      data.grades.push({
+        id: DB.genId('g'), studentId: st.id, classId: st.classId,
+        term, year: '2024', subject, score, maxScore: 100, grade,
+        teacherComment: commentEl ? commentEl.value : '', date: new Date().toISOString().split('T')[0]
+      });
+      count++;
+    }
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast(`${count} grades saved!`, 'success');
+  renderGrades();
+}
+
+// ---- Growth ----
+function renderGrowth() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const data = DB.get();
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+  const students = DB.getStudents(myClassId);
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-chart-line" style="color:#10b981"></i> Growth Tracker</div>
+        <button class="btn btn-primary" onclick="openAddGrowthBulkModal()"><i class="fas fa-plus"></i> Log Growth</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Student</th><th>Class</th><th>Latest Height</th><th>Latest Weight</th><th>BMI</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${students.map(s => {
+              const growthRecs = DB.getGrowth(s.id);
+              const last = growthRecs[growthRecs.length - 1];
+              const cls = DB.getClass(s.classId);
+              const bmiStatus = last ? (last.bmi < 18.5 ? 'Underweight' : last.bmi < 25 ? 'Normal' : 'Overweight') : '-';
+              const bmiColor = last ? (last.bmi < 18.5 ? '#f59e0b' : last.bmi < 25 ? '#10b981' : '#ef4444') : '#94a3b8';
+              return `<tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    ${avatarHtml(s.name, '#10b981')}
+                    <strong>${s.name}</strong>
+                  </div>
+                </td>
+                <td>${cls ? cls.name : '-'}</td>
+                <td>${last ? `<strong>${last.height} cm</strong>` : '-'}</td>
+                <td>${last ? `<strong>${last.weight} kg</strong>` : '-'}</td>
+                <td>${last ? `<span style="color:${bmiColor};font-weight:700">${last.bmi} <small>(${bmiStatus})</small></span>` : '-'}</td>
+                <td>${last ? formatDate(last.date) : 'No data'}</td>
+                <td>
+                  <button class="btn btn-xs btn-primary" onclick="openAddGrowthModal('${s.id}')"><i class="fas fa-plus"></i> Log</button>
+                  <button class="btn btn-xs btn-secondary" onclick="viewGrowthHistory('${s.id}')"><i class="fas fa-history"></i></button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  renderLayout('growth', content, 'Growth Tracker');
+}
+
+function openAddGrowthModal(sid) {
+  const s = DB.getStudent(sid);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Log Growth - ${s ? s.name : ''}</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Height (cm) *</label>
+            <input class="form-control" id="gr-height" type="number" placeholder="e.g. 142"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Weight (kg) *</label>
+            <input class="form-control" id="gr-weight" type="number" placeholder="e.g. 36"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input class="form-control" id="gr-date" type="date" value="${new Date().toISOString().split('T')[0]}"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-success" onclick="saveGrowth('${sid}')"><i class="fas fa-save"></i> Log Growth</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveGrowth(sid) {
+  const data = DB.get();
+  const h = parseFloat(document.getElementById('gr-height').value);
+  const w = parseFloat(document.getElementById('gr-weight').value);
+  if (!h || !w) { showToast('Height and weight required', 'error'); return; }
+  const bmi = DB.calcBMI(h, w);
+  data.growth.push({
+    id: DB.genId('gr'), studentId: sid,
+    date: document.getElementById('gr-date').value,
+    height: h, weight: w, bmi,
+    recordedBy: Session.current().id
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Growth recorded!', 'success');
+  renderGrowth();
+}
+
+function openAddGrowthBulkModal() {
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const students = DB.getStudents(myClassId);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-lg">
+      <div class="modal-header"><h2 class="modal-title">Bulk Log Growth</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input class="form-control" id="bulk-gr-date" type="date" value="${new Date().toISOString().split('T')[0]}" style="max-width:200px"/>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Height (cm)</th><th>Weight (kg)</th></tr></thead>
+            <tbody>
+              ${students.map(s => `<tr>
+                <td>${s.name}</td>
+                <td><input class="form-control" id="bh-${s.id}" type="number" placeholder="Height" style="width:100px"/></td>
+                <td><input class="form-control" id="bw-${s.id}" type="number" placeholder="Weight" style="width:100px"/></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-success" onclick="saveBulkGrowth(${JSON.stringify(students.map(s=>s.id))})">Save All</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveBulkGrowth(studentIds) {
+  const data = DB.get();
+  const date = document.getElementById('bulk-gr-date').value;
+  let count = 0;
+  studentIds.forEach(sid => {
+    const h = parseFloat(document.getElementById(`bh-${sid}`).value);
+    const w = parseFloat(document.getElementById(`bw-${sid}`).value);
+    if (h && w) {
+      data.growth.push({ id: DB.genId('gr'), studentId: sid, date, height: h, weight: w, bmi: DB.calcBMI(h, w), recordedBy: Session.current().id });
+      count++;
+    }
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast(`${count} growth records saved!`, 'success');
+  renderGrowth();
+}
+
+function viewGrowthHistory(sid) {
+  const s = DB.getStudent(sid);
+  const records = DB.getGrowth(sid);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title">Growth History - ${s ? s.name : ''}</h2>
+        <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="chart-wrap" style="height:200px;margin-bottom:20px"><canvas id="growth-chart"></canvas></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>BMI</th><th>Status</th></tr></thead>
+            <tbody>
+              ${records.map(r => {
+                const bmiStatus = r.bmi < 18.5 ? 'Underweight' : r.bmi < 25 ? 'Normal' : 'Overweight';
+                const bmiColor = r.bmi < 18.5 ? '#f59e0b' : r.bmi < 25 ? '#10b981' : '#ef4444';
+                return `<tr>
+                  <td>${formatDate(r.date)}</td>
+                  <td><strong>${r.height} cm</strong></td>
+                  <td><strong>${r.weight} kg</strong></td>
+                  <td style="color:${bmiColor};font-weight:700">${r.bmi}</td>
+                  <td><span class="badge" style="background:${bmiColor}20;color:${bmiColor}">${bmiStatus}</span></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+  setTimeout(() => {
+    const ctx = document.getElementById('growth-chart');
+    if (!ctx || !records.length) return;
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: records.map(r => formatDate(r.date)),
+        datasets: [
+          { label: 'Height (cm)', data: records.map(r => r.height), borderColor: '#6366f1', tension: 0.4, fill: false },
+          { label: 'Weight (kg)', data: records.map(r => r.weight), borderColor: '#10b981', tension: 0.4, fill: false }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+  }, 100);
+}
+
+// ---- Activities ----
+function renderActivities() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const data = DB.get();
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+
+  const activities = myClassId ? data.activities.filter(a => !a.classId || a.classId === myClassId) : data.activities;
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-running" style="color:#8b5cf6"></i> Activities & Clubs</div>
+        <button class="btn btn-primary" onclick="openAddActivityModal()"><i class="fas fa-plus"></i> Add Activity</button>
+      </div>
+      <div class="grid-2">
+        ${activities.map(act => {
+          const enrolled = act.studentIds.map(sid => DB.getStudent(sid)).filter(Boolean);
+          return `
+          <div class="card" style="border:2px solid #e2e8f0;padding:20px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+              <div>
+                <div style="font-size:16px;font-weight:800">${act.name}</div>
+                <div class="text-muted">${act.day} · ${act.time} · ${act.instructor}</div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-xs btn-secondary" onclick="openEditActivityModal('${act.id}')"><i class="fas fa-edit"></i></button>
+                ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteActivity('${act.id}')"><i class="fas fa-trash"></i></button>` : ''}
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px">Enrolled Students (${enrolled.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${enrolled.map(s => `<span class="badge badge-purple">${s.name}</span>`).join('')}
+              ${!enrolled.length ? '<span class="text-muted">No students enrolled</span>' : ''}
+            </div>
+            <button class="btn btn-sm btn-secondary" style="margin-top:12px" onclick="openEnrollModal('${act.id}')">
+              <i class="fas fa-user-plus"></i> Manage Enrollment
+            </button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+  renderLayout('activities', content, 'Activities');
+}
+
+function openAddActivityModal() {
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const data = DB.get();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Add Activity</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Activity Name *</label><input class="form-control" id="act-name" placeholder="e.g. Football Team"/></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Day</label>
+            <select class="form-control" id="act-day">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(d=>`<option>${d}</option>`).join('')}</select>
+          </div>
+          <div class="form-group"><label class="form-label">Time</label><input class="form-control" id="act-time" placeholder="e.g. 3:00 PM"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Instructor</label><input class="form-control" id="act-instructor" placeholder="Instructor name"/></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewActivity()">Add Activity</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveNewActivity() {
+  const data = DB.get();
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const name = document.getElementById('act-name').value.trim();
+  if (!name) { showToast('Activity name required', 'error'); return; }
+  data.activities.push({
+    id: DB.genId('act'), name,
+    classId: myClassId,
+    day: document.getElementById('act-day').value,
+    time: document.getElementById('act-time').value,
+    instructor: document.getElementById('act-instructor').value,
+    studentIds: []
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Activity added!', 'success');
+  renderActivities();
+}
+
+function openEnrollModal(actId) {
+  const data = DB.get();
+  const act = data.activities.find(a => a.id === actId);
+  if (!act) return;
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const students = DB.getStudents(myClassId);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Manage Enrollment - ${act.name}</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        ${students.map(s => `
+          <label style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer;border:1px solid #e2e8f0;margin-bottom:6px">
+            <input type="checkbox" id="enroll-${s.id}" ${act.studentIds.includes(s.id)?'checked':''} style="width:16px;height:16px;accent-color:#6366f1"/>
+            ${avatarHtml(s.name, '#6366f1')}
+            ${s.name}
+          </label>`).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEnrollment('${actId}',${JSON.stringify(students.map(s=>s.id))})">Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEnrollment(actId, studentIds) {
+  const data = DB.get();
+  const act = data.activities.find(a => a.id === actId);
+  if (!act) return;
+  act.studentIds = studentIds.filter(sid => document.getElementById(`enroll-${sid}`) && document.getElementById(`enroll-${sid}`).checked);
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Enrollment updated!', 'success');
+  renderActivities();
+}
+
+function openEditActivityModal(actId) {
+  const data = DB.get();
+  const act = data.activities.find(a => a.id === actId);
+  if (!act) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Edit Activity</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Activity Name</label><input class="form-control" id="eact-name" value="${act.name}"/></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Day</label>
+            <select class="form-control" id="eact-day">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(d=>`<option ${act.day===d?'selected':''}>${d}</option>`).join('')}</select>
+          </div>
+          <div class="form-group"><label class="form-label">Time</label><input class="form-control" id="eact-time" value="${act.time}"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Instructor</label><input class="form-control" id="eact-instructor" value="${act.instructor}"/></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditActivity('${actId}')">Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEditActivity(actId) {
+  const data = DB.get();
+  const act = data.activities.find(a => a.id === actId);
+  if (!act) return;
+  act.name = document.getElementById('eact-name').value.trim() || act.name;
+  act.day = document.getElementById('eact-day').value;
+  act.time = document.getElementById('eact-time').value;
+  act.instructor = document.getElementById('eact-instructor').value;
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Activity updated!', 'success');
+  renderActivities();
+}
+
+function deleteActivity(actId) {
+  if (!Session.canDelete()) { showToast('Only Super Admin can delete', 'error'); return; }
+  confirmDialog('Delete this activity?', () => {
+    const data = DB.get();
+    data.activities = data.activities.filter(a => a.id !== actId);
+    DB.commit();
+    showToast('Activity deleted', 'warning');
+    renderActivities();
+  });
+}
+
+// ---- Syllabus ----
+let syllabusClassFilter2 = '';
+let syllabusTerm2 = 'Term 1';
+
+function renderSyllabus() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const data = DB.get();
+  const myClassId = isSubAdmin ? user.assignedClass : syllabusClassFilter2;
+
+  const syllabi = DB.getSyllabus(myClassId || '', syllabusTerm2);
+  const cls = DB.getClass(myClassId);
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-book-open" style="color:#8b5cf6"></i> Syllabus Management</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${!isSubAdmin ? `<select class="form-control" style="width:150px" onchange="syllabusClassFilter2=this.value;renderSyllabus()">
+            <option value="">Select Class</option>
+            ${data.classes.map(c => `<option value="${c.id}" ${syllabusClassFilter2===c.id?'selected':''}>${c.name}</option>`).join('')}
+          </select>` : ''}
+          <select class="form-control" style="width:120px" onchange="syllabusTerm2=this.value;renderSyllabus()">
+            <option>Term 1</option><option>Term 2</option><option>Term 3</option>
+          </select>
+          ${(myClassId || isSubAdmin) ? `<button class="btn btn-primary" onclick="openAddSyllabusModal('${myClassId}')"><i class="fas fa-plus"></i> Add Subject Syllabus</button>` : ''}
+        </div>
+      </div>
+
+      ${!myClassId && !isSubAdmin ? `<div class="empty-state"><i class="fas fa-book-open"></i><h3>Select a class</h3><p>Choose a class to view and manage syllabus</p></div>` :
+      syllabi.length ? syllabi.map(syl => {
+        const totalTopics = syl.topics.length;
+        const done = syl.topics.filter(t => t.status === 'completed').length;
+        const inprog = syl.topics.filter(t => t.status === 'in_progress').length;
+        return `
+        <div class="card" style="margin-bottom:20px;border:2px solid #e2e8f0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <div style="font-size:18px;font-weight:800">${syl.subject}</div>
+              <div class="text-muted">${cls ? cls.name : ''} · ${syl.term} ${syl.year}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="badge badge-green">${done} Done</span>
+              <span class="badge badge-yellow">${inprog} In Progress</span>
+              <span class="badge badge-gray">${totalTopics - done - inprog} Pending</span>
+              <button class="btn btn-xs btn-primary" onclick="openAddTopicModal('${syl.id}')"><i class="fas fa-plus"></i> Add Topic</button>
+              ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteSyllabus('${syl.id}')"><i class="fas fa-trash"></i></button>` : ''}
+            </div>
+          </div>
+          <div class="progress-bar" style="margin-bottom:16px">
+            <div class="progress-fill" style="width:${Math.round(done/totalTopics*100)||0}%"></div>
+          </div>
+          ${syl.topics.map(t => {
+            const statusColors = { completed: '#10b981', in_progress: '#f59e0b', pending: '#94a3b8' };
+            const statusLabels = { completed: 'Completed', in_progress: 'In Progress', pending: 'Pending' };
+            return `
+            <div class="topic-row">
+              <div style="flex:1">
+                <div style="font-weight:600">${t.title}</div>
+                <div class="text-muted">Weeks ${t.weeks} · ${t.description}</div>
+              </div>
+              <span class="topic-status-badge" style="background:${statusColors[t.status]}20;color:${statusColors[t.status]}">${statusLabels[t.status]}</span>
+              <div style="display:flex;gap:4px">
+                ${t.status !== 'completed' ? `<button class="btn btn-xs btn-success" onclick="updateTopicStatus('${syl.id}','${t.id}','completed')">✓ Done</button>` : ''}
+                ${t.status === 'pending' ? `<button class="btn btn-xs btn-warning" onclick="updateTopicStatus('${syl.id}','${t.id}','in_progress')">Start</button>` : ''}
+                ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteTopic('${syl.id}','${t.id}')"><i class="fas fa-trash"></i></button>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      }).join('') : `<div class="empty-state"><i class="fas fa-book-open"></i><h3>No syllabus for ${syllabusTerm2}</h3><p>Add subjects and topics to build the syllabus</p></div>`}
+    </div>`;
+
+  renderLayout('syllabus', content, 'Syllabus');
+}
+
+function openAddSyllabusModal(classId) {
+  const cls = DB.getClass(classId);
+  const subjects = cls ? cls.subjects : [];
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Add Subject Syllabus</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Subject *</label>
+          <select class="form-control" id="syl-sub">
+            ${subjects.map(s => `<option>${s}</option>`).join('')}
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+        <div class="form-group" id="syl-custom-wrap" style="display:none">
+          <label class="form-label">Custom Subject</label>
+          <input class="form-control" id="syl-custom" placeholder="Subject name"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Term</label>
+            <select class="form-control" id="syl-term"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Year</label>
+            <input class="form-control" id="syl-year" value="2024"/>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewSyllabus('${classId}')">Create</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.getElementById('syl-sub').onchange = function() {
+    document.getElementById('syl-custom-wrap').style.display = this.value === 'custom' ? 'block' : 'none';
+  };
+}
+
+function saveNewSyllabus(classId) {
+  const data = DB.get();
+  const subEl = document.getElementById('syl-sub');
+  const subject = subEl.value === 'custom' ? document.getElementById('syl-custom').value.trim() : subEl.value;
+  if (!subject) { showToast('Subject required', 'error'); return; }
+  data.syllabus.push({
+    id: DB.genId('syl'), classId, subject,
+    term: document.getElementById('syl-term').value,
+    year: document.getElementById('syl-year').value,
+    topics: []
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Syllabus created!', 'success');
+  renderSyllabus();
+}
+
+function openAddTopicModal(sylId) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Add Topic</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Topic Title *</label><input class="form-control" id="tp-title" placeholder="e.g. Fractions & Decimals"/></div>
+        <div class="form-group"><label class="form-label">Weeks</label><input class="form-control" id="tp-weeks" placeholder="e.g. 1-3"/></div>
+        <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="tp-desc" rows="2" placeholder="Brief description"></textarea></div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-control" id="tp-status"><option value="pending">Pending</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewTopic('${sylId}')">Add Topic</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveNewTopic(sylId) {
+  const data = DB.get();
+  const syl = data.syllabus.find(s => s.id === sylId);
+  if (!syl) return;
+  const title = document.getElementById('tp-title').value.trim();
+  if (!title) { showToast('Topic title required', 'error'); return; }
+  syl.topics.push({
+    id: DB.genId('t'), title,
+    weeks: document.getElementById('tp-weeks').value,
+    description: document.getElementById('tp-desc').value,
+    status: document.getElementById('tp-status').value
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Topic added!', 'success');
+  renderSyllabus();
+}
+
+function updateTopicStatus(sylId, topicId, status) {
+  const data = DB.get();
+  const syl = data.syllabus.find(s => s.id === sylId);
+  if (!syl) return;
+  const topic = syl.topics.find(t => t.id === topicId);
+  if (topic) { topic.status = status; DB.commit(); renderSyllabus(); }
+}
+
+function deleteTopic(sylId, topicId) {
+  const data = DB.get();
+  const syl = data.syllabus.find(s => s.id === sylId);
+  if (!syl) return;
+  syl.topics = syl.topics.filter(t => t.id !== topicId);
+  DB.commit();
+  renderSyllabus();
+}
+
+function deleteSyllabus(sylId) {
+  if (!Session.canDelete()) return;
+  confirmDialog('Delete this syllabus?', () => {
+    const data = DB.get();
+    data.syllabus = data.syllabus.filter(s => s.id !== sylId);
+    DB.commit();
+    showToast('Syllabus deleted', 'warning');
+    renderSyllabus();
+  });
+}
+
+// ---- Leaves ----
+function renderLeaves() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+  const leaves = DB.getLeaves(null, null, myClassId);
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar-times" style="color:#ef4444"></i> Leave Requests (${leaves.length})</div>
+      </div>
+      ${leaves.length ? leaves.map(l => {
+        const stu = DB.getStudent(l.studentId);
+        const par = DB.getUser(l.parentId);
+        const colors = { pending: 'yellow', approved: 'green', rejected: 'red' };
+        return `
+        <div class="leave-card ${l.status}" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+            <div>
+              <div style="font-weight:700;font-size:16px">${stu ? stu.name : '-'}</div>
+              <div class="text-muted">${par ? par.name + ' (Parent)' : ''}</div>
+              <div style="margin:8px 0;font-size:14px"><i class="fas fa-calendar" style="color:#6366f1"></i> ${formatDate(l.fromDate)} – ${formatDate(l.toDate)}</div>
+              <div style="font-size:14px;color:#374151"><strong>Reason:</strong> ${l.reason}</div>
+              ${l.reviewNote ? `<div style="font-size:13px;color:#64748b;margin-top:4px"><strong>Note:</strong> ${l.reviewNote}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+              <span class="badge badge-${colors[l.status]}">${l.status.toUpperCase()}</span>
+              <span style="font-size:11px;color:#94a3b8">Applied: ${formatDate(l.appliedOn)}</span>
+              ${l.status === 'pending' ? `
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-xs btn-success" onclick="reviewLeave('${l.id}','approved')"><i class="fas fa-check"></i> Approve</button>
+                  <button class="btn btn-xs btn-danger" onclick="reviewLeave('${l.id}','rejected')"><i class="fas fa-times"></i> Reject</button>
+                </div>` : ''}
+              ${par ? `<button class="btn btn-xs btn-whatsapp" onclick="wa('${par.phone}','Hello ${par.name}, regarding ${stu ? stu.name : ""}\\'s leave request from ${l.fromDate} to ${l.toDate}: it has been ${l.status}.')">
+                <i class="fab fa-whatsapp"></i> Notify Parent
+              </button>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('') : '<div class="empty-state"><i class="fas fa-calendar-times"></i><h3>No leave requests</h3></div>'}
+    </div>`;
+
+  renderLayout('leaves', content, 'Leave Requests');
+}
+
+function reviewLeave(lid, status) {
+  const data = DB.get();
+  const leave = data.leaves.find(l => l.id === lid);
+  if (!leave) return;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header"><h2 class="modal-title">${status === 'approved' ? 'Approve' : 'Reject'} Leave</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Note to Parent (optional)</label>
+          <textarea class="form-control" id="review-note" rows="3" placeholder="e.g. Approved. Please bring a medical certificate."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn ${status==='approved'?'btn-success':'btn-danger'}" onclick="confirmReviewLeave('${lid}','${status}')">
+          ${status === 'approved' ? 'Approve' : 'Reject'}
+        </button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function confirmReviewLeave(lid, status) {
+  const data = DB.get();
+  const leave = data.leaves.find(l => l.id === lid);
+  if (!leave) return;
+  leave.status = status;
+  leave.reviewedBy = Session.current().id;
+  leave.reviewNote = document.getElementById('review-note').value;
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast(`Leave ${status}!`, status === 'approved' ? 'success' : 'warning');
+  renderLeaves();
+}
+
+// ---- Announcements ----
+function renderAnnouncements() {
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+  const anns = DB.getAnnouncements(myClassId);
+
+  const content = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-bullhorn" style="color:#f59e0b"></i> Announcements</div>
+        <button class="btn btn-primary" onclick="openAddAnnouncementModal()"><i class="fas fa-plus"></i> Post Announcement</button>
+      </div>
+      ${anns.map(a => {
+        const poster = DB.getUser(a.postedBy);
+        const cls = a.classId ? DB.getClass(a.classId) : null;
+        return `
+        <div style="padding:16px;border-bottom:1px solid #f1f5f9">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+            <div style="font-size:16px;font-weight:700">${a.title}</div>
+            <div style="display:flex;gap:6px;align-items:center">
+              ${cls ? `<span class="badge badge-blue">${cls.name}</span>` : '<span class="badge badge-gray">All</span>'}
+              ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteAnnouncement('${a.id}')"><i class="fas fa-trash"></i></button>` : ''}
+            </div>
+          </div>
+          <p style="color:#374151;font-size:14px;margin:0 0 8px">${a.body}</p>
+          <div style="font-size:12px;color:#94a3b8">Posted by ${poster ? poster.name : '-'} · ${formatDate(a.date)}</div>
+        </div>`;
+      }).join('')}
+      ${!anns.length ? '<div class="empty-state"><i class="fas fa-bullhorn"></i><h3>No announcements</h3></div>' : ''}
+    </div>`;
+
+  renderLayout('announcements', content, 'Announcements');
+}
+
+function openAddAnnouncementModal() {
+  const user = Session.current();
+  const data = DB.get();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Post Announcement</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Title *</label><input class="form-control" id="ann-title" placeholder="Announcement title"/></div>
+        <div class="form-group"><label class="form-label">Message *</label><textarea class="form-control" id="ann-body" rows="4" placeholder="Enter announcement content..."></textarea></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Target Audience</label>
+            <select class="form-control" id="ann-target"><option value="all">All</option><option value="parent">Parents Only</option><option value="subadmin">Teachers Only</option></select>
+          </div>
+          ${user.role === 'superadmin' ? `<div class="form-group">
+            <label class="form-label">For Class (optional)</label>
+            <select class="form-control" id="ann-class">
+              <option value="">All Classes</option>
+              ${data.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+            </select>
+          </div>` : ''}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-warning" onclick="saveAnnouncement()"><i class="fas fa-bullhorn"></i> Post</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveAnnouncement() {
+  const data = DB.get();
+  const user = Session.current();
+  const title = document.getElementById('ann-title').value.trim();
+  const body = document.getElementById('ann-body').value.trim();
+  if (!title || !body) { showToast('Title and message required', 'error'); return; }
+  const classEl = document.getElementById('ann-class');
+  data.announcements.unshift({
+    id: DB.genId('ann'), title, body,
+    postedBy: user.id,
+    targetRole: document.getElementById('ann-target').value,
+    date: new Date().toISOString().split('T')[0],
+    classId: classEl ? classEl.value || null : (user.role === 'subadmin' ? user.assignedClass : null)
+  });
+  DB.commit();
+  document.querySelector('.modal-overlay').remove();
+  showToast('Announcement posted!', 'success');
+  renderAnnouncements();
+}
+
+function deleteAnnouncement(id) {
+  if (!Session.canDelete()) return;
+  const data = DB.get();
+  data.announcements = data.announcements.filter(a => a.id !== id);
+  DB.commit();
+  showToast('Announcement deleted', 'warning');
+  renderAnnouncements();
+}
+
+// ---- Messages ----
+let msgTargetId = null;
+let msgStudentId = null;
+
+function renderMessages() {
+  const user = Session.current();
+  const data = DB.get();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const students = DB.getStudents(myClassId);
+
+  // Get unique conversations (parents of my students)
+  const parentIds = [...new Set(students.map(s => s.parentId).filter(Boolean))];
+  const parents = parentIds.map(pid => DB.getUser(pid)).filter(Boolean);
+
+  const myMsgs = data.messages.filter(m => m.from === user.id || m.to === user.id);
+
+  const content = `
+    <div class="grid-2" style="height:600px">
+      <!-- Conversations list -->
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:16px;border-bottom:1px solid #e2e8f0;font-weight:700">Conversations</div>
+        <div style="overflow-y:auto;height:calc(100% - 56px)">
+          ${parents.map(p => {
+            const pMsgs = myMsgs.filter(m => m.from === p.id || m.to === p.id);
+            const lastMsg = pMsgs[pMsgs.length - 1];
+            const childrenOfParent = DB.getStudentsByParent(p.id).filter(s => students.some(st => st.id === s.id));
+            return `
+            <div class="flex gap-3" style="padding:14px 16px;cursor:pointer;border-bottom:1px solid #f1f5f9;align-items:center;${msgTargetId===p.id?'background:#ede9fe':''}" onclick="openConversation('${p.id}','${childrenOfParent[0]?.id||''}')">
+              ${avatarHtml(p.name, p.avatar)}
+              <div style="flex:1;overflow:hidden">
+                <div style="font-weight:600;font-size:14px">${p.name}</div>
+                <div class="text-muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                  ${lastMsg ? lastMsg.text.slice(0, 40) + '...' : 'No messages yet'}
+                </div>
+                <div style="display:flex;gap:4px;margin-top:2px;flex-wrap:wrap">
+                  ${childrenOfParent.map(s => `<span class="badge badge-blue" style="font-size:10px">${s.name}</span>`).join('')}
+                </div>
+              </div>
+              <button class="btn btn-whatsapp btn-xs" onclick="event.stopPropagation();wa('${p.phone}','Hello ${p.name}')">
+                <i class="fab fa-whatsapp"></i>
+              </button>
+            </div>`;
+          }).join('')}
+          ${!parents.length ? '<div class="empty-state" style="padding:30px"><i class="fas fa-comment-dots"></i><p>No parent conversations</p></div>' : ''}
+        </div>
+      </div>
+
+      <!-- Chat window -->
+      <div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column" id="chat-window">
+        ${msgTargetId ? renderChatWindow(msgTargetId) : `
+        <div class="flex-center" style="height:100%;flex-direction:column;color:#94a3b8">
+          <i class="fas fa-comment-dots" style="font-size:48px;margin-bottom:16px;opacity:0.4"></i>
+          <p>Select a conversation</p>
+        </div>`}
+      </div>
+    </div>`;
+
+  renderLayout('messages', content, 'Messages');
+}
+
+function openConversation(parentId, studentId) {
+  msgTargetId = parentId;
+  msgStudentId = studentId;
+  renderMessages();
+}
+
+function renderChatWindow(parentId) {
+  const user = Session.current();
+  const data = DB.get();
+  const parent = DB.getUser(parentId);
+  const msgs = data.messages.filter(m =>
+    (m.from === user.id && m.to === parentId) ||
+    (m.from === parentId && m.to === user.id)
+  ).sort((a, b) => a.time.localeCompare(b.time));
+
+  return `
+    <div style="padding:16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:10px">
+        ${parent ? avatarHtml(parent.name, parent.avatar) : ''}
+        <div>
+          <div style="font-weight:700">${parent ? parent.name : ''}</div>
+          <div class="text-muted" style="font-size:12px">Parent</div>
+        </div>
+      </div>
+      ${parent ? `<button class="btn btn-whatsapp btn-sm" onclick="wa('${parent.phone}','Hello ${parent.name}, I wanted to get in touch regarding your child.')">
+        <i class="fab fa-whatsapp"></i> WhatsApp
+      </button>` : ''}
+    </div>
+    <div id="chat-messages" style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column">
+      ${msgs.map(m => `
+        <div class="msg-bubble ${m.from === user.id ? 'msg-sent' : 'msg-recv'}">
+          ${m.text}
+          <div style="font-size:10px;opacity:0.7;margin-top:4px;text-align:right">${formatDateTime(m.time)}</div>
+        </div>`).join('')}
+      ${!msgs.length ? '<div class="text-muted" style="text-align:center;margin:auto">No messages yet. Start the conversation!</div>' : ''}
+    </div>
+    <div style="padding:14px;border-top:1px solid #e2e8f0;display:flex;gap:10px">
+      <input class="form-control" id="msg-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendMessage('${parentId}')"/>
+      <button class="btn btn-primary" onclick="sendMessage('${parentId}')"><i class="fas fa-paper-plane"></i></button>
+    </div>`;
+}
+
+function sendMessage(toId) {
+  const input = document.getElementById('msg-input');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+  const data = DB.get();
+  data.messages.push({
+    id: DB.genId('m'), from: Session.current().id, to: toId,
+    studentId: msgStudentId || null,
+    text, time: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    read: false, type: 'inapp'
+  });
+  DB.commit();
+  input.value = '';
+  // Refresh just the chat area
+  const chatWin = document.getElementById('chat-window');
+  if (chatWin) chatWin.innerHTML = renderChatWindow(toId);
+  const msgArea = document.getElementById('chat-messages');
+  if (msgArea) msgArea.scrollTop = msgArea.scrollHeight;
+}
+
+// ---- Register all admin routes ----
+registerRoute('dashboard', renderDashboard);
+registerRoute('students', renderStudents);
+registerRoute('classes', renderClasses);
+registerRoute('attendance', renderAttendance);
+registerRoute('grades', renderGrades);
+registerRoute('growth', renderGrowth);
+registerRoute('activities', renderActivities);
+registerRoute('syllabus', renderSyllabus);
+registerRoute('leaves', renderLeaves);
+registerRoute('announcements', renderAnnouncements);
+registerRoute('messages', renderMessages);

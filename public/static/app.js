@@ -1,201 +1,332 @@
-// ════════════════════════════════════════════════════
-//  EduTrack  –  Main App Router & Login Page
-// ════════════════════════════════════════════════════
+// ============================================================
+// EduTrack - App Router & Shared UI Helpers
+// ============================================================
 
-const APP = {
+// ---- Toast ----
+function showToast(msg, type = 'default', duration = 3500) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const icons = { success: 'fa-check-circle', error: 'fa-times-circle', warning: 'fa-exclamation-triangle', default: 'fa-info-circle' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<i class="fas ${icons[type] || icons.default}"></i><span>${msg}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, duration);
+}
 
-  // ── Bootstrap ─────────────────────────────────────
-  init() {
-    DB.seed();
-    const session = AUTH.current();
-    if (session) {
-      this.route(session.role);
-    } else {
-      this.renderLogin();
-    }
-  },
-
-  // ── Route ──────────────────────────────────────────
-  route(role) {
-    if (role === 'admin')  { Admin.render();  return; }
-    if (role === 'parent') { Parent.render(); return; }
-    this.renderLogin();
-  },
-
-  // ── Logout ─────────────────────────────────────────
-  logout() {
-    AUTH.logout();
-    Object.values(CHARTS).forEach(c => { try { c.destroy(); } catch(e){} });
-    this.renderLogin();
-  },
-
-  // ════════════════════════════════════════════════
-  //  LOGIN PAGE
-  // ════════════════════════════════════════════════
-  renderLogin() {
-    document.getElementById('app').innerHTML = `
-      <div class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#1e293b 0%,#312e81 50%,#1e293b 100%)">
-
-        <!-- Background decoration -->
-        <div style="position:fixed;inset:0;overflow:hidden;pointer-events:none">
-          <div style="position:absolute;top:-100px;right:-100px;width:500px;height:500px;border-radius:50%;background:rgba(99,102,241,.12)"></div>
-          <div style="position:absolute;bottom:-150px;left:-100px;width:600px;height:600px;border-radius:50%;background:rgba(99,102,241,.08)"></div>
-          <div style="position:absolute;top:40%;left:10%;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.03)"></div>
-        </div>
-
-        <div style="width:100%;max-width:420px;position:relative;z-index:1">
-
-          <!-- Logo -->
-          <div class="text-center mb-8 fade-in">
-            <div style="width:72px;height:72px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:20px;display:inline-flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:16px;box-shadow:0 8px 32px rgba(99,102,241,.4)">🎓</div>
-            <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-.5px">EduTrack</div>
-            <div style="color:rgba(255,255,255,.5);font-size:14px;margin-top:4px">School Management &amp; Parent Portal</div>
-          </div>
-
-          <!-- Card -->
-          <div class="login-card fade-in" style="animation-delay:.1s">
-
-            <!-- Role selector -->
-            <div style="margin-bottom:24px">
-              <div style="font-size:13px;font-weight:700;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em">Sign in as</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <div class="role-btn selected" id="role-admin" onclick="APP.selectRole('admin')">
-                  <div style="font-size:28px;margin-bottom:6px">🏫</div>
-                  <div style="font-weight:800;color:#0f172a;font-size:14px">Admin</div>
-                  <div style="font-size:11px;color:#94a3b8;margin-top:2px">School Staff</div>
-                </div>
-                <div class="role-btn" id="role-parent" onclick="APP.selectRole('parent')">
-                  <div style="font-size:28px;margin-bottom:6px">👨‍👩‍👧</div>
-                  <div style="font-weight:800;color:#0f172a;font-size:14px">Parent</div>
-                  <div style="font-size:11px;color:#94a3b8;margin-top:2px">Guardian</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Form -->
-            <form onsubmit="APP.doLogin(event)" id="login-form">
-              <div class="form-group">
-                <label class="form-label">Username</label>
-                <div style="position:relative">
-                  <i class="fas fa-user" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px"></i>
-                  <input id="login-username" class="form-input" style="padding-left:36px" placeholder="Enter username" autocomplete="username" required/>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Password</label>
-                <div style="position:relative">
-                  <i class="fas fa-lock" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px"></i>
-                  <input id="login-password" type="password" class="form-input" style="padding-left:36px;padding-right:40px" placeholder="Enter password" autocomplete="current-password" required/>
-                  <button type="button" onclick="APP.togglePwd()" style="position:absolute;right:11px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#94a3b8;padding:4px" id="pwd-toggle">
-                    <i class="fas fa-eye" id="pwd-eye"></i>
-                  </button>
-                </div>
-              </div>
-              <div id="login-error" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px">
-                <i class="fas fa-exclamation-circle mr-1"></i><span id="login-error-msg"></span>
-              </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:15px;font-weight:800" id="login-btn">
-                <i class="fas fa-sign-in-alt mr-2"></i>Sign In
-              </button>
-            </form>
-
-            <!-- Demo credentials -->
-            <div style="margin-top:20px;padding:14px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0">
-              <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Demo Credentials</div>
-              <div id="demo-admin" style="display:block">
-                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
-                  <span style="color:#64748b"><i class="fas fa-user-shield mr-1 text-indigo-400"></i>Admin</span>
-                  <span style="font-family:monospace;color:#4f46e5;font-weight:700;cursor:pointer" onclick="APP.fillDemo('admin','admin123')">admin / admin123</span>
-                </div>
-              </div>
-              <div id="demo-parent" style="display:none">
-                <div style="font-size:12px;color:#64748b;margin-bottom:6px"><i class="fas fa-users mr-1 text-purple-400"></i>Parent accounts (click to fill):</div>
-                ${[['parent1','parent123','Johnson Family'],['parent2','parent123','Williams Family'],['parent3','parent123','Brown Family'],['parent4','parent123','Davis Family']].map(([u,p,n])=>
-                  `<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
-                    <span style="color:#64748b">${n}</span>
-                    <span style="font-family:monospace;color:#7c3aed;font-weight:700;cursor:pointer" onclick="APP.fillDemo('${u}','${p}')">${u} / ${p}</span>
-                  </div>`).join('')}
-              </div>
-            </div>
-          </div>
-
-          <div class="text-center mt-4" style="color:rgba(255,255,255,.3);font-size:12px">
-            EduTrack v2.0 &nbsp;·&nbsp; School Management System
-          </div>
+// ---- Confirm dialog ----
+function confirmDialog(msg, onConfirm, confirmText = 'Delete', dangerMode = true) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:400px">
+      <div class="modal-body" style="text-align:center;padding:32px">
+        <div style="font-size:48px;margin-bottom:16px">${dangerMode ? '⚠️' : '❓'}</div>
+        <h3 style="font-size:18px;font-weight:800;margin:0 0 12px">${dangerMode ? 'Confirm Delete' : 'Confirm Action'}</h3>
+        <p style="color:#64748b;margin:0 0 24px">${msg}</p>
+        <div style="display:flex;gap:12px;justify-content:center">
+          <button class="btn btn-secondary cancel-btn">Cancel</button>
+          <button class="btn ${dangerMode ? 'btn-danger' : 'btn-primary'} confirm-btn">${confirmText}</button>
         </div>
       </div>
-      <div id="toast-container"></div>`;
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('.cancel-btn').onclick = () => overlay.remove();
+  overlay.querySelector('.confirm-btn').onclick = () => { overlay.remove(); onConfirm(); };
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+}
 
-    this._selectedRole = 'admin';
-  },
+// ---- Helpers ----
+function initials(name) {
+  return (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
 
-  _selectedRole: 'admin',
+function avatarHtml(name, color, size = '') {
+  return `<div class="avatar ${size}" style="background:${color || '#6366f1'}">${initials(name)}</div>`;
+}
 
-  selectRole(role) {
-    this._selectedRole = role;
-    document.getElementById('role-admin').classList.toggle('selected', role === 'admin');
-    document.getElementById('role-parent').classList.toggle('selected', role === 'parent');
-    document.getElementById('demo-admin').style.display  = role === 'admin'  ? 'block' : 'none';
-    document.getElementById('demo-parent').style.display = role === 'parent' ? 'block' : 'none';
-    document.getElementById('login-username').value = '';
-    document.getElementById('login-password').value = '';
-    document.getElementById('login-error').style.display = 'none';
-  },
+function formatDate(d) {
+  if (!d) return '-';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
-  fillDemo(u, p) {
-    document.getElementById('login-username').value = u;
-    document.getElementById('login-password').value = p;
-  },
+function formatDateTime(d) {
+  if (!d) return '-';
+  const dt = new Date(d);
+  return dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
 
-  togglePwd() {
-    const inp = document.getElementById('login-password');
-    const eye = document.getElementById('pwd-eye');
-    if (inp.type === 'password') { inp.type = 'text'; eye.className = 'fas fa-eye-slash'; }
-    else { inp.type = 'password'; eye.className = 'fas fa-eye'; }
-  },
+function gradeColor(g) {
+  if (!g) return 'grade-F';
+  if (g.startsWith('A')) return 'grade-A';
+  if (g.startsWith('B')) return 'grade-B';
+  if (g.startsWith('C')) return 'grade-C';
+  if (g.startsWith('D')) return 'grade-D';
+  return 'grade-F';
+}
 
-  doLogin(e) {
-    e.preventDefault();
-    const username = document.getElementById('login-username').value.trim();
-    const password = document.getElementById('login-password').value;
-    const btn      = document.getElementById('login-btn');
-    const errBox   = document.getElementById('login-error');
-    const errMsg   = document.getElementById('login-error-msg');
+function scoreBarHtml(score, max) {
+  const pct = Math.min(100, Math.round((score / max) * 100));
+  const color = pct >= 90 ? '#10b981' : pct >= 75 ? '#6366f1' : pct >= 60 ? '#f59e0b' : '#ef4444';
+  return `<div style="display:flex;align-items:center;gap:10px">
+    <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+    <span style="font-size:12px;font-weight:700;color:${color};width:36px;text-align:right">${score}/${max}</span>
+  </div>`;
+}
 
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Signing in…';
-    errBox.style.display = 'none';
+function whatsappLink(phone, msg = '') {
+  const clean = phone ? phone.replace(/\D/g, '') : '';
+  if (!clean) return null;
+  const encoded = encodeURIComponent(msg);
+  return `https://wa.me/${clean}?text=${encoded}`;
+}
 
-    setTimeout(() => {
-      const result = AUTH.login(username, password);
-      if (result.ok) {
-        // Role mismatch check
-        if (this._selectedRole === 'admin' && result.role !== 'admin') {
-          AUTH.logout();
-          errMsg.textContent = 'This account is not an admin account.';
-          errBox.style.display = 'block';
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-sign-in-alt mr-2"></i>Sign In';
-          return;
-        }
-        if (this._selectedRole === 'parent' && result.role !== 'parent') {
-          AUTH.logout();
-          errMsg.textContent = 'Please use admin login for administrator accounts.';
-          errBox.style.display = 'block';
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-sign-in-alt mr-2"></i>Sign In';
-          return;
-        }
-        this.route(result.role);
-      } else {
-        errMsg.textContent = result.error || 'Login failed.';
-        errBox.style.display = 'block';
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sign-in-alt mr-2"></i>Sign In';
-      }
-    }, 400);
-  },
-};
+function wa(phone, msg) {
+  const link = whatsappLink(phone, msg);
+  if (link) window.open(link, '_blank');
+  else showToast('No phone number available', 'error');
+}
 
-// ── Boot ──────────────────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => APP.init());
+// ---- Render shared sidebar + layout ----
+function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
+  const user = Session.current();
+  if (!user) { renderLogin(); return; }
+
+  const isImp = Session.isImpersonating();
+  const origUser = Session.originalUser();
+  const data = DB.get();
+
+  // Build nav items based on role
+  let navItems = [];
+
+  if (user.role === 'superadmin' || user.role === 'subadmin') {
+    navItems = [
+      { id: 'dashboard', icon: 'fa-tachometer-alt', label: 'Dashboard' },
+      { id: 'students', icon: 'fa-user-graduate', label: 'Students' },
+      { id: 'classes', icon: 'fa-school', label: 'Classes' },
+      { id: 'attendance', icon: 'fa-calendar-check', label: 'Attendance' },
+      { id: 'grades', icon: 'fa-star', label: 'Grades' },
+      { id: 'growth', icon: 'fa-chart-line', label: 'Growth' },
+      { id: 'activities', icon: 'fa-running', label: 'Activities' },
+      { id: 'syllabus', icon: 'fa-book-open', label: 'Syllabus' },
+      { id: 'leaves', icon: 'fa-calendar-times', label: 'Leaves', badge: data.leaves.filter(l => l.status === 'pending').length || 0 },
+      { id: 'announcements', icon: 'fa-bullhorn', label: 'Announcements' },
+      { id: 'messages', icon: 'fa-comment-dots', label: 'Messages' },
+    ];
+
+    // Management tab only for superadmin (not impersonated)
+    if (user.role === 'superadmin' && !isImp) {
+      navItems.push({ id: 'management', icon: 'fa-cogs', label: 'Management', divider: true });
+    }
+
+    // Filter based on subadmin permissions
+    if (user.role === 'subadmin') {
+      const perms = user.permissions || {};
+      navItems = navItems.filter(n => {
+        const permMap = { students: 'students', attendance: 'attendance', grades: 'grades', growth: 'growth', activities: 'activities', syllabus: 'syllabus', announcements: 'announcements', leaves: 'leaves' };
+        if (permMap[n.id] !== undefined) return perms[permMap[n.id]];
+        return true; // dashboard, classes, messages always allowed
+      });
+    }
+  } else {
+    // parent
+    navItems = [
+      { id: 'parent-home', icon: 'fa-home', label: 'Home' },
+      { id: 'parent-reports', icon: 'fa-file-alt', label: 'Report Cards' },
+      { id: 'parent-attendance', icon: 'fa-calendar-check', label: 'Attendance' },
+      { id: 'parent-growth', icon: 'fa-chart-line', label: 'Growth' },
+      { id: 'parent-activities', icon: 'fa-running', label: 'Activities' },
+      { id: 'parent-syllabus', icon: 'fa-book-open', label: 'Syllabus' },
+      { id: 'parent-leaves', icon: 'fa-calendar-times', label: 'Apply Leave' },
+      { id: 'parent-announcements', icon: 'fa-bullhorn', label: 'Announcements' },
+      { id: 'parent-messages', icon: 'fa-comment-dots', label: 'Messages' },
+    ];
+  }
+
+  const navHtml = navItems.map(n => `
+    ${n.divider ? '<div class="nav-section-title" style="margin-top:8px">Admin</div>' : ''}
+    <div class="nav-item ${activeTab === n.id ? 'active' : ''}" onclick="navigate('${n.id}')">
+      <span class="icon"><i class="fas ${n.icon}"></i></span>
+      ${n.label}
+      ${n.badge ? `<span class="badge">${n.badge}</span>` : ''}
+    </div>`).join('');
+
+  const roleLabel = isImp ? `Viewing as Sub Admin` : user.role === 'superadmin' ? 'Super Admin' : user.role === 'subadmin' ? 'Class Teacher' : 'Parent';
+  const roleColor = user.role === 'superadmin' ? '#6366f1' : user.role === 'subadmin' ? '#10b981' : '#f59e0b';
+
+  document.getElementById('app').innerHTML = `
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <h1>🎓 EduTrack</h1>
+        <p>${data.meta.schoolName}</p>
+      </div>
+
+      ${isImp ? `
+      <div class="impersonate-bar">
+        <i class="fas fa-eye"></i>
+        Viewing: ${user.name}
+        <button class="btn btn-xs" style="background:#fff;color:#92400e;margin-left:auto" onclick="exitImpersonate()">
+          <i class="fas fa-sign-out-alt"></i> Exit
+        </button>
+      </div>` : ''}
+
+      <div class="sidebar-user">
+        ${avatarHtml(user.name, user.avatar)}
+        <div class="info">
+          <div class="name">${user.name}</div>
+          <div class="role" style="color:${roleColor}">${roleLabel}</div>
+        </div>
+      </div>
+
+      <div style="flex:1">
+        <div class="nav-section-title">Navigation</div>
+        ${navHtml}
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-secondary" style="width:100%;justify-content:center" onclick="handleLogout()">
+          <i class="fas fa-sign-out-alt"></i>
+          ${isImp ? 'Exit View' : 'Logout'}
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main -->
+    <div class="main-wrapper">
+      <div class="topbar">
+        <div>
+          <button class="btn btn-secondary btn-sm" onclick="toggleSidebar()" style="display:none;margin-right:12px" id="menu-toggle">
+            <i class="fas fa-bars"></i>
+          </button>
+          <h2>${pageTitle}</h2>
+          ${breadcrumb ? `<div class="breadcrumb">${breadcrumb}</div>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
+          <span style="font-size:13px;color:#64748b">${user.name}</span>
+          ${avatarHtml(user.name, user.avatar)}
+        </div>
+      </div>
+
+      ${isImp ? `
+      <div class="imp-banner">
+        <span><i class="fas fa-user-secret"></i> You are viewing ${user.name}'s account (${user.assignedClass ? (DB.getClass(user.assignedClass) || {}).name : 'No class'})</span>
+        <button class="btn btn-xs" style="background:rgba(0,0,0,0.15);color:#1e1b4b" onclick="exitImpersonate()">
+          <i class="fas fa-sign-out-alt"></i> Return to Super Admin
+        </button>
+      </div>` : ''}
+
+      <div class="page-content">
+        ${contentHtml}
+      </div>
+    </div>`;
+
+  // Mobile menu
+  if (window.innerWidth <= 768) {
+    document.getElementById('menu-toggle').style.display = 'inline-flex';
+  }
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+function exitImpersonate() {
+  Session.logout(); // Returns to superadmin (returns false)
+  navigate('dashboard');
+}
+
+function handleLogout() {
+  const fullyOut = Session.logout();
+  if (fullyOut) renderLogin();
+  else navigate('dashboard');
+}
+
+// ---- Router ----
+const ROUTES = {};
+
+function registerRoute(id, fn) { ROUTES[id] = fn; }
+
+function navigate(tab) {
+  const user = Session.current();
+  if (!user) { renderLogin(); return; }
+  const fn = ROUTES[tab];
+  if (fn) fn();
+  else { showToast(`Page not found: ${tab}`, 'warning'); }
+}
+
+// ---- Login Screen ----
+function renderLogin() {
+  document.getElementById('app').innerHTML = `
+    <div class="login-bg">
+      <div class="login-card">
+        <div style="text-align:center;margin-bottom:28px">
+          <div style="font-size:52px;margin-bottom:10px">🎓</div>
+          <h1 style="font-size:26px;font-weight:900;color:#1e293b;margin:0">EduTrack</h1>
+          <p style="color:#64748b;font-size:14px;margin:6px 0 0">School Management Portal</p>
+        </div>
+
+        <div style="display:flex;gap:6px;background:#f1f5f9;padding:5px;border-radius:12px;margin-bottom:24px">
+          <button class="tab-btn active" id="role-admin" onclick="selectRole('admin')"><i class="fas fa-shield-alt"></i> Admin / Teacher</button>
+          <button class="tab-btn" id="role-parent" onclick="selectRole('parent')"><i class="fas fa-users"></i> Parent</button>
+        </div>
+
+        <div id="login-hint" style="background:#ede9fe;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#5b21b6">
+          <strong>Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input id="login-user" class="form-control" placeholder="Enter username" type="text" value="superadmin"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input id="login-pass" class="form-control" placeholder="Enter password" type="password" value="admin123"/>
+        </div>
+        <div id="login-err" style="color:#ef4444;font-size:13px;margin-bottom:12px;display:none"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:13px" onclick="doLogin()">
+          <i class="fas fa-sign-in-alt"></i> Sign In
+        </button>
+
+        <p style="text-align:center;margin-top:20px;font-size:12px;color:#94a3b8">
+          EduTrack School Management System v3.0
+        </p>
+      </div>
+    </div>`;
+
+  document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+}
+
+function selectRole(role) {
+  document.getElementById('role-admin').classList.toggle('active', role === 'admin');
+  document.getElementById('role-parent').classList.toggle('active', role === 'parent');
+  if (role === 'admin') {
+    document.getElementById('login-hint').innerHTML = '<strong>Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123';
+    document.getElementById('login-user').value = 'superadmin';
+    document.getElementById('login-pass').value = 'admin123';
+  } else {
+    document.getElementById('login-hint').innerHTML = '<strong>Demo:</strong> parent1 / parent123 &nbsp;|&nbsp; parent2 / parent123';
+    document.getElementById('login-user').value = 'parent1';
+    document.getElementById('login-pass').value = 'parent123';
+  }
+}
+
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value.trim();
+  const err = document.getElementById('login-err');
+  if (!u || !p) { err.style.display = 'block'; err.textContent = 'Please enter username and password.'; return; }
+  const user = Session.login(u, p);
+  if (!user) { err.style.display = 'block'; err.textContent = 'Invalid username or password.'; return; }
+  err.style.display = 'none';
+
+  if (user.role === 'parent') navigate('parent-home');
+  else navigate('dashboard');
+}
+
+// ---- Init ----
+window.addEventListener('DOMContentLoaded', () => {
+  renderLogin();
+});
