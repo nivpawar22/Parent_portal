@@ -163,9 +163,9 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     <nav class="sidebar" id="sidebar">
       <div class="sidebar-logo">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-          <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="School Logo" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:#fff;object-fit:contain;flex-shrink:0;"/>
+          <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="School Logo" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:#fff;object-fit:cover;flex-shrink:0;"/>
           <div>
-            <h1 style="font-size:16px;font-weight:900;color:#fff;margin:0;line-height:1.2">SuperKids</h1>
+            <h1 style="font-size:16px;font-weight:900;color:#fff;margin:0;line-height:1.2">SuperKids India</h1>
             <p style="margin:0;font-size:10px;color:#a5b4fc">Preschool</p>
           </div>
         </div>
@@ -216,7 +216,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
           <div style="display:flex;align-items:center;gap:8px">
-            <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain;"/>
+            <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:cover;"/>
             <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
           </div>
           <div style="width:1px;height:20px;background:#e2e8f0"></div>
@@ -276,43 +276,99 @@ function navigate(tab) {
 function renderLogin() {
   document.getElementById('app').innerHTML = `
     <div class="login-bg">
+      <!-- Floating orbs for depth -->
+      <div class="login-orb" style="width:320px;height:320px;background:radial-gradient(circle,rgba(139,92,246,0.25) 0%,transparent 70%);top:10%;right:10%;animation-delay:-3s"></div>
+      <div class="login-orb" style="width:200px;height:200px;background:radial-gradient(circle,rgba(59,130,246,0.2) 0%,transparent 70%);bottom:20%;left:15%;animation-delay:-6s"></div>
+      <div class="login-orb" style="width:150px;height:150px;background:radial-gradient(circle,rgba(236,72,153,0.2) 0%,transparent 70%);top:50%;left:5%;animation-delay:-1s"></div>
+
       <div class="login-card">
-        <div style="text-align:center;margin-bottom:28px">
-          <div style="font-size:52px;margin-bottom:10px">🎓</div>
-          <img src="/static/logo.svg" alt="SuperKids Preschool Logo" style="width:80px;height:80px;border-radius:50%;border:3px solid #e0e7ff;margin-bottom:10px"/>
-          <h1 style="font-size:22px;font-weight:900;color:#1e293b;margin:0">SuperKids Preschool</h1>
-          <p style="color:#64748b;font-size:13px;margin:4px 0 0">School Management Portal</p>
+        <!-- Logo & Branding -->
+        <div style="text-align:center;margin-bottom:32px">
+          <div style="position:relative;display:inline-block;margin-bottom:16px">
+            <img src="/static/school-logo.png" alt="SuperKids India Preschool Logo"
+              style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.25);box-shadow:0 8px 32px rgba(0,0,0,0.4);display:block;margin:0 auto;background:#fff"/>
+            <div style="position:absolute;bottom:2px;right:2px;width:22px;height:22px;background:#10b981;border-radius:50%;border:2px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center">
+              <i class="fas fa-check" style="font-size:8px;color:#fff"></i>
+            </div>
+          </div>
+          <h1 style="font-size:24px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-0.5px">SuperKids India Preschool</h1>
+          <p style="color:rgba(255,255,255,0.5);font-size:13px;margin:0">School Management Portal</p>
         </div>
 
-        <div style="display:flex;gap:6px;background:#f1f5f9;padding:5px;border-radius:12px;margin-bottom:24px">
-          <button class="tab-btn active" id="role-admin" onclick="selectRole('admin')"><i class="fas fa-shield-alt"></i> Admin / Teacher</button>
-          <button class="tab-btn" id="role-parent" onclick="selectRole('parent')"><i class="fas fa-users"></i> Parent</button>
+        <!-- Role Selector -->
+        <div style="display:flex;gap:6px;background:rgba(255,255,255,0.08);padding:5px;border-radius:14px;margin-bottom:24px;border:1px solid rgba(255,255,255,0.1)">
+          <button class="tab-btn active" id="role-admin" onclick="selectRole('admin')"
+            style="flex:1;justify-content:center;color:rgba(255,255,255,0.6);border-radius:10px">
+            <i class="fas fa-shield-alt"></i> Admin / Teacher
+          </button>
+          <button class="tab-btn" id="role-parent" onclick="selectRole('parent')"
+            style="flex:1;justify-content:center;color:rgba(255,255,255,0.6);border-radius:10px">
+            <i class="fas fa-users"></i> Parent
+          </button>
         </div>
 
-        <div id="login-hint" style="background:#ede9fe;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#5b21b6">
-          <strong>Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123
+        <!-- Demo Hint -->
+        <div id="login-hint" style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.3);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:rgba(255,255,255,0.75)">
+          <i class="fas fa-info-circle" style="color:#a78bfa;margin-right:6px"></i>
+          <strong style="color:#c4b5fd">Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123
         </div>
 
-        <div class="form-group">
-          <label class="form-label">Username</label>
-          <input id="login-user" class="form-control" placeholder="Enter username" type="text" value="superadmin"/>
+        <!-- Username -->
+        <div class="form-group" style="margin-bottom:16px">
+          <label style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);display:block;margin-bottom:8px">
+            <i class="fas fa-user" style="margin-right:6px;color:#a78bfa"></i>Username
+          </label>
+          <input id="login-user" placeholder="Enter your username" type="text" value="superadmin"
+            style="padding-left:16px"/>
         </div>
-        <div class="form-group">
-          <label class="form-label">Password</label>
-          <input id="login-pass" class="form-control" placeholder="Enter password" type="password" value="admin123"/>
+
+        <!-- Password -->
+        <div class="form-group" style="margin-bottom:8px;position:relative">
+          <label style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);display:block;margin-bottom:8px">
+            <i class="fas fa-lock" style="margin-right:6px;color:#a78bfa"></i>Password
+          </label>
+          <div style="position:relative">
+            <input id="login-pass" placeholder="Enter your password" type="password" value="admin123"
+              style="padding-right:44px"/>
+            <button onclick="toggleLoginPassword()" id="toggle-pass-btn"
+              style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:14px;padding:0">
+              <i class="fas fa-eye" id="pass-eye-icon"></i>
+            </button>
+          </div>
         </div>
-        <div id="login-err" style="color:#ef4444;font-size:13px;margin-bottom:12px;display:none"></div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:13px" onclick="doLogin()">
+
+        <!-- Error -->
+        <div id="login-err" style="color:#f87171;font-size:13px;margin-bottom:12px;display:none;padding:10px 14px;background:rgba(239,68,68,0.15);border-radius:8px;border:1px solid rgba(239,68,68,0.3)">
+          <i class="fas fa-exclamation-circle" style="margin-right:6px"></i><span id="login-err-text"></span>
+        </div>
+
+        <!-- Sign In Button -->
+        <button onclick="doLogin()" id="login-btn"
+          style="width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px rgba(99,102,241,0.4);transition:all 0.2s;letter-spacing:0.3px"
+          onmouseenter="this.style.transform='translateY(-1px)';this.style.boxShadow='0 12px 32px rgba(99,102,241,0.5)'"
+          onmouseleave="this.style.transform='';this.style.boxShadow='0 8px 24px rgba(99,102,241,0.4)'">
           <i class="fas fa-sign-in-alt"></i> Sign In
         </button>
 
-        <p style="text-align:center;margin-top:20px;font-size:12px;color:#94a3b8">
-          SuperKids Preschool Management System v3.0
+        <p style="text-align:center;margin-top:24px;font-size:11px;color:rgba(255,255,255,0.25)">
+          SuperKids India Preschool Management System v3.0
         </p>
       </div>
     </div>`;
 
   document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+}
+
+function toggleLoginPassword() {
+  const input = document.getElementById('login-pass');
+  const icon  = document.getElementById('pass-eye-icon');
+  if (input.type === 'password') {
+    input.type = 'text';
+    icon.className = 'fas fa-eye-slash';
+  } else {
+    input.type = 'password';
+    icon.className = 'fas fa-eye';
+  }
 }
 
 function selectRole(role) {

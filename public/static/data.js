@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'SuperKids Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/logo.svg' },
+    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/school-logo.png' },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
