@@ -33,7 +33,7 @@ function renderDashboard() {
             <i class="fas ${s.icon}" style="color:${s.color}"></i>
           </div>
           <div style="font-size:28px;font-weight:900;color:${s.color}">${s.value}</div>
-          <div style="font-size:13px;color:rgba(255,255,255,0.55);margin-top:4px">${s.label}</div>
+          <div style="font-size:13px;color:#64748b;margin-top:4px">${s.label}</div>
         </div>`).join('')}
     </div>
 
@@ -48,7 +48,7 @@ function renderDashboard() {
           const cls = DB.getClass(s.classId);
           const att = DB.getAttendanceSummary(s.id);
           return `
-          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08)">
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid #f1f5f9">
             <div class="flex gap-3 align-items-center" style="align-items:center">
               ${avatarHtml(s.name, '#6366f1')}
               <div>
@@ -69,10 +69,10 @@ function renderDashboard() {
           <button class="btn btn-primary btn-sm" onclick="navigate('announcements')">View All</button>
         </div>
         ${recentAnn.length ? recentAnn.map(a => `
-          <div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08)">
+          <div style="padding:12px 0;border-bottom:1px solid #f1f5f9">
             <div style="font-size:14px;font-weight:600;margin-bottom:4px">${a.title}</div>
             <div class="text-muted" style="font-size:12px">${a.body.slice(0, 80)}...</div>
-            <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:4px">${formatDate(a.date)}</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px">${formatDate(a.date)}</div>
           </div>`).join('') : '<div class="empty-state"><i class="fas fa-bullhorn"></i><p>No announcements</p></div>'}
       </div>
     </div>
@@ -162,7 +162,7 @@ function renderStudents() {
                     </div>
                   </div>
                 </td>
-                <td><code style="background:rgba(255,255,255,0.06);padding:2px 8px;border-radius:6px">${s.rollNo}</code></td>
+                <td><code style="background:#f1f5f9;padding:2px 8px;border-radius:6px">${s.rollNo}</code></td>
                 <td>${cls ? `<span class="badge badge-blue">${cls.name}</span>` : '-'}</td>
                 <td>${formatDate(s.dob)}</td>
                 <td>
@@ -214,7 +214,7 @@ function openStudentProfile(sid) {
           ${avatarHtml(s.name, '#6366f1', 'avatar-lg')}
           <div>
             <div class="modal-title">${s.name}</div>
-            <div style="color:rgba(255,255,255,0.55);font-size:13px">${cls ? cls.name : '-'} · Roll: ${s.rollNo} · ${s.gender} · ${s.bloodGroup}</div>
+            <div style="color:#64748b;font-size:13px">${cls ? cls.name : '-'} · Roll: ${s.rollNo} · ${s.gender} · ${s.bloodGroup}</div>
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
@@ -227,12 +227,12 @@ function openStudentProfile(sid) {
       <div class="modal-body">
         <div class="grid-2 gap-4" style="margin-bottom:20px">
           <div class="stat-card">
-            <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
+            <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
             <div style="font-size:24px;font-weight:800;color:#10b981">${att.pct}%</div>
             <div class="text-muted">Attendance (${att.present}P / ${att.absent}A / ${att.late}L)</div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon" style="background:rgba(139,92,246,0.15)"><i class="fas fa-star" style="color:#6366f1"></i></div>
+            <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-star" style="color:#6366f1"></i></div>
             <div style="font-size:24px;font-weight:800;color:#6366f1">${grades.length ? Math.round(grades.reduce((s,g) => s + (g.score/g.maxScore*100), 0) / grades.length) : '-'}%</div>
             <div class="text-muted">Average Grade (${grades.length} subjects)</div>
           </div>
@@ -247,7 +247,7 @@ function openStudentProfile(sid) {
               <td><strong>${g.subject}</strong></td>
               <td>${scoreBarHtml(g.score, g.maxScore)}</td>
               <td><span class="grade-badge ${gradeColor(g.grade)}">${g.grade}</span></td>
-              <td style="font-size:12px;color:rgba(255,255,255,0.55)">${g.teacherComment || '-'}</td>
+              <td style="font-size:12px;color:#64748b">${g.teacherComment || '-'}</td>
               <td><button class="btn btn-xs btn-secondary" onclick="openEditGradeModal('${g.id}')"><i class="fas fa-edit"></i></button></td>
             </tr>`).join('')}</tbody>
           </table></div>` : '<p class="text-muted">No grades recorded</p>'}
@@ -369,7 +369,7 @@ function openAddStudentModal(prefillClassId = null) {
             ${parents.map(p => `<option value="${p.id}">${p.name} (${p.username})</option>`).join('')}
           </select>
         </div>
-        <div style="background:#fef3c7;border-radius:10px;padding:12px;font-size:13px;color:#fde68a;margin-top:8px">
+        <div style="background:#fef3c7;border-radius:10px;padding:12px;font-size:13px;color:#92400e;margin-top:8px">
           <i class="fas fa-info-circle"></i> To create a new parent account and link this child, use the "Management → Parents" section.
         </div>
       </div>
@@ -556,9 +556,9 @@ function renderClasses() {
           const teacher = DB.getUser(cls.teacherId);
           const students = DB.getStudents(cls.id);
           return `
-          <div class="card" style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.15);padding:20px" onclick="">
+          <div class="card" style="cursor:pointer;border:2px solid #e2e8f0;padding:20px" onclick="">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
-              <div class="stat-icon" style="background:rgba(16,185,129,0.15);margin-bottom:0"><i class="fas fa-school" style="color:#10b981"></i></div>
+              <div class="stat-icon" style="background:#d1fae5;margin-bottom:0"><i class="fas fa-school" style="color:#10b981"></i></div>
               <div>
                 <div style="font-size:16px;font-weight:800">${cls.name}</div>
                 <div class="text-muted">Grade ${cls.grade} · Section ${cls.section}</div>
@@ -569,11 +569,11 @@ function renderClasses() {
               <div><div style="font-size:22px;font-weight:800;color:#10b981">${cls.subjects.length}</div><div class="text-muted">Subjects</div></div>
               <div><div style="font-size:22px;font-weight:800;color:#f59e0b">${cls.capacity}</div><div class="text-muted">Capacity</div></div>
             </div>
-            <div style="padding:10px;background:rgba(255,255,255,0.05);border-radius:10px;margin-bottom:12px">
-              <div style="font-size:12px;color:rgba(255,255,255,0.55);margin-bottom:4px">Class Teacher</div>
-              ${teacher ? `<div style="font-weight:600">${teacher.name}</div>` : '<div style="color:rgba(255,255,255,0.45)">Not assigned</div>'}
+            <div style="padding:10px;background:#f8fafc;border-radius:10px;margin-bottom:12px">
+              <div style="font-size:12px;color:#64748b;margin-bottom:4px">Class Teacher</div>
+              ${teacher ? `<div style="font-weight:600">${teacher.name}</div>` : '<div style="color:#94a3b8">Not assigned</div>'}
             </div>
-            <div style="font-size:12px;color:rgba(255,255,255,0.55);margin-bottom:8px">Subjects</div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:8px">Subjects</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               ${cls.subjects.map(sub => `<span class="badge badge-blue" style="font-size:11px">${sub}</span>`).join('')}
             </div>
@@ -1354,7 +1354,7 @@ function renderActivities() {
         ${activities.map(act => {
           const enrolled = act.studentIds.map(sid => DB.getStudent(sid)).filter(Boolean);
           return `
-          <div class="card" style="border:1.5px solid rgba(255,255,255,0.15);padding:20px">
+          <div class="card" style="border:2px solid #e2e8f0;padding:20px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
               <div>
                 <div style="font-size:16px;font-weight:800">${act.name}</div>
@@ -1365,7 +1365,7 @@ function renderActivities() {
                 ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteActivity('${act.id}')"><i class="fas fa-trash"></i></button>` : ''}
               </div>
             </div>
-            <div style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.55);margin-bottom:8px">Enrolled Students (${enrolled.length})</div>
+            <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px">Enrolled Students (${enrolled.length})</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               ${enrolled.map(s => `<span class="badge badge-purple">${s.name}</span>`).join('')}
               ${!enrolled.length ? '<span class="text-muted">No students enrolled</span>' : ''}
@@ -1443,7 +1443,7 @@ function openEnrollModal(actId) {
       <div class="modal-header"><h2 class="modal-title">Manage Enrollment - ${act.name}</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
       <div class="modal-body">
         ${students.map(s => `
-          <label style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer;border:1px solid rgba(255,255,255,0.12);margin-bottom:6px">
+          <label style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer;border:1px solid #e2e8f0;margin-bottom:6px">
             <input type="checkbox" id="enroll-${s.id}" ${act.studentIds.includes(s.id)?'checked':''} style="width:16px;height:16px;accent-color:#6366f1"/>
             ${avatarHtml(s.name, '#6366f1')}
             ${s.name}
@@ -1557,7 +1557,7 @@ function renderSyllabus() {
         const done = syl.topics.filter(t => t.status === 'completed').length;
         const inprog = syl.topics.filter(t => t.status === 'in_progress').length;
         return `
-        <div class="card" style="margin-bottom:20px;border:1.5px solid rgba(255,255,255,0.15)">
+        <div class="card" style="margin-bottom:20px;border:2px solid #e2e8f0">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
             <div>
               <div style="font-size:18px;font-weight:800">${syl.subject}</div>
@@ -1751,12 +1751,12 @@ function renderLeaves() {
               <div style="font-weight:700;font-size:16px">${stu ? stu.name : '-'}</div>
               <div class="text-muted">${par ? par.name + ' (Parent)' : ''}</div>
               <div style="margin:8px 0;font-size:14px"><i class="fas fa-calendar" style="color:#6366f1"></i> ${formatDate(l.fromDate)} – ${formatDate(l.toDate)}</div>
-              <div style="font-size:14px;color:#e2e8f0"><strong>Reason:</strong> ${l.reason}</div>
-              ${l.reviewNote ? `<div style="font-size:13px;color:rgba(255,255,255,0.55);margin-top:4px"><strong>Note:</strong> ${l.reviewNote}</div>` : ''}
+              <div style="font-size:14px;color:#374151"><strong>Reason:</strong> ${l.reason}</div>
+              ${l.reviewNote ? `<div style="font-size:13px;color:#64748b;margin-top:4px"><strong>Note:</strong> ${l.reviewNote}</div>` : ''}
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
               <span class="badge badge-${colors[l.status]}">${l.status.toUpperCase()}</span>
-              <span style="font-size:11px;color:rgba(255,255,255,0.45)">Applied: ${formatDate(l.appliedOn)}</span>
+              <span style="font-size:11px;color:#94a3b8">Applied: ${formatDate(l.appliedOn)}</span>
               ${l.status === 'pending' ? `
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-success" onclick="reviewLeave('${l.id}','approved')"><i class="fas fa-check"></i> Approve</button>
@@ -1830,7 +1830,7 @@ function renderAnnouncements() {
         const poster = DB.getUser(a.postedBy);
         const cls = a.classId ? DB.getClass(a.classId) : null;
         return `
-        <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.08)">
+        <div style="padding:16px;border-bottom:1px solid #f1f5f9">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px">
             <div style="font-size:16px;font-weight:700">${a.title}</div>
             <div style="display:flex;gap:6px;align-items:center">
@@ -1838,8 +1838,8 @@ function renderAnnouncements() {
               ${Session.canDelete() ? `<button class="btn btn-xs btn-danger" onclick="deleteAnnouncement('${a.id}')"><i class="fas fa-trash"></i></button>` : ''}
             </div>
           </div>
-          <p style="color:#e2e8f0;font-size:14px;margin:0 0 8px">${a.body}</p>
-          <div style="font-size:12px;color:rgba(255,255,255,0.45)">Posted by ${poster ? poster.name : '-'} · ${formatDate(a.date)}</div>
+          <p style="color:#374151;font-size:14px;margin:0 0 8px">${a.body}</p>
+          <div style="font-size:12px;color:#94a3b8">Posted by ${poster ? poster.name : '-'} · ${formatDate(a.date)}</div>
         </div>`;
       }).join('')}
       ${!anns.length ? '<div class="empty-state"><i class="fas fa-bullhorn"></i><h3>No announcements</h3></div>' : ''}
@@ -1931,14 +1931,14 @@ function renderMessages() {
     <div class="grid-2" style="height:600px">
       <!-- Conversations list -->
       <div class="card" style="padding:0;overflow:hidden">
-        <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.1);font-weight:700">Conversations</div>
+        <div style="padding:16px;border-bottom:1px solid #e2e8f0;font-weight:700">Conversations</div>
         <div style="overflow-y:auto;height:calc(100% - 56px)">
           ${parents.map(p => {
             const pMsgs = myMsgs.filter(m => m.from === p.id || m.to === p.id);
             const lastMsg = pMsgs[pMsgs.length - 1];
             const childrenOfParent = DB.getStudentsByParent(p.id).filter(s => students.some(st => st.id === s.id));
             return `
-            <div class="flex gap-3" style="padding:14px 16px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.08);align-items:center;${msgTargetId===p.id?'background:rgba(139,92,246,0.15)':''}" onclick="openConversation('${p.id}','${childrenOfParent[0]?.id||''}')">
+            <div class="flex gap-3" style="padding:14px 16px;cursor:pointer;border-bottom:1px solid #f1f5f9;align-items:center;${msgTargetId===p.id?'background:#ede9fe':''}" onclick="openConversation('${p.id}','${childrenOfParent[0]?.id||''}')">
               ${avatarHtml(p.name, p.avatar)}
               <div style="flex:1;overflow:hidden">
                 <div style="font-weight:600;font-size:14px">${p.name}</div>
@@ -1961,7 +1961,7 @@ function renderMessages() {
       <!-- Chat window -->
       <div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column" id="chat-window">
         ${msgTargetId ? renderChatWindow(msgTargetId) : `
-        <div class="flex-center" style="height:100%;flex-direction:column;color:rgba(255,255,255,0.45)">
+        <div class="flex-center" style="height:100%;flex-direction:column;color:#94a3b8">
           <i class="fas fa-comment-dots" style="font-size:48px;margin-bottom:16px;opacity:0.4"></i>
           <p>Select a conversation</p>
         </div>`}
@@ -1987,7 +1987,7 @@ function renderChatWindow(parentId) {
   ).sort((a, b) => a.time.localeCompare(b.time));
 
   return `
-    <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between;align-items:center">
+    <div style="padding:16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:10px">
         ${parent ? avatarHtml(parent.name, parent.avatar) : ''}
         <div>
@@ -2007,7 +2007,7 @@ function renderChatWindow(parentId) {
         </div>`).join('')}
       ${!msgs.length ? '<div class="text-muted" style="text-align:center;margin:auto">No messages yet. Start the conversation!</div>' : ''}
     </div>
-    <div style="padding:14px;border-top:1px solid rgba(255,255,255,0.1);display:flex;gap:10px">
+    <div style="padding:14px;border-top:1px solid #e2e8f0;display:flex;gap:10px">
       <input class="form-control" id="msg-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendMessage('${parentId}')"/>
       <button class="btn btn-primary" onclick="sendMessage('${parentId}')"><i class="fas fa-paper-plane"></i></button>
     </div>`;
@@ -2070,7 +2070,7 @@ function renderGallery() {
           <option value="">All Classes</option>
           ${data.classes.map(c => `<option value="${c.id}"${_galFilterClass===c.id?' selected':''}>${c.name}</option>`).join('')}
         </select>` : `<span class="badge badge-indigo">${(DB.getClass(myClassId)||{}).name||''}</span>`}
-        <span style="font-size:13px;color:rgba(255,255,255,0.55)">${photos.length} photo${photos.length!==1?'s':''}</span>
+        <span style="font-size:13px;color:#64748b">${photos.length} photo${photos.length!==1?'s':''}</span>
       </div>
       <button class="btn btn-primary" onclick="openGalleryUpload()">
         <i class="fas fa-cloud-upload-alt"></i> Upload Photo
@@ -2101,19 +2101,19 @@ function renderGallery() {
         </div>
         <div class="modal-body">
           <div id="gallery-upload-area"
-               style="border:2px dashed #c7d2fe;border-radius:12px;padding:32px;text-align:center;cursor:pointer;background:rgba(255,255,255,0.05);margin-bottom:20px;transition:border-color 0.2s"
+               style="border:2px dashed #c7d2fe;border-radius:12px;padding:32px;text-align:center;cursor:pointer;background:#f8faff;margin-bottom:20px;transition:border-color 0.2s"
                onclick="document.getElementById('gallery-file-input').click()"
                ondragover="event.preventDefault();this.style.borderColor='#6366f1'"
                ondragleave="this.style.borderColor='#c7d2fe'"
                ondrop="handleGalleryDrop(event)">
             <i class="fas fa-cloud-upload-alt" style="font-size:40px;color:#6366f1;margin-bottom:12px"></i>
-            <p style="font-weight:600;color:#e2e8f0;margin:0 0 4px">Click to select or drag &amp; drop</p>
-            <p style="font-size:12px;color:rgba(255,255,255,0.45);margin:0">JPG, PNG, GIF up to 5MB</p>
+            <p style="font-weight:600;color:#334155;margin:0 0 4px">Click to select or drag &amp; drop</p>
+            <p style="font-size:12px;color:#94a3b8;margin:0">JPG, PNG, GIF up to 5MB</p>
             <input type="file" id="gallery-file-input" accept="image/*" multiple style="display:none" onchange="previewGalleryImages(this)">
           </div>
           <div id="gallery-preview-wrap" style="display:none;margin-bottom:20px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-              <span id="gallery-preview-count" style="font-size:13px;font-weight:600;color:#f0f4f8"></span>
+              <span id="gallery-preview-count" style="font-size:13px;font-weight:600;color:#1e293b"></span>
               <button onclick="clearGalleryFiles()" style="font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer"><i class="fas fa-times"></i> Clear all</button>
             </div>
             <div id="gallery-preview-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px"></div>
@@ -2140,10 +2140,10 @@ function renderGallery() {
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label"><i class="fas fa-user-tag"></i> Tag Students <span style="font-size:12px;font-weight:400;color:rgba(255,255,255,0.45)">(optional)</span></label>
-            <div id="gallery-student-list" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(255,255,255,0.12);min-height:52px">
+            <label class="form-label"><i class="fas fa-user-tag"></i> Tag Students <span style="font-size:12px;font-weight:400;color:#94a3b8">(optional)</span></label>
+            <div id="gallery-student-list" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;min-height:52px">
               ${DB.getStudents(myClassId).map(s => `
-                <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
+                <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
                   <input type="checkbox" class="gal-student-cb" value="${s.id}" style="cursor:pointer">
                   ${avatarHtml(s.name,'#6366f1','avatar-xs')} ${s.name}
                 </label>
@@ -2183,7 +2183,7 @@ function renderGalleryCard(p) {
          onclick="openGalleryLightbox('${p.id}')"
          onmouseenter="this.style.boxShadow='0 8px 30px rgba(99,102,241,0.18)'"
          onmouseleave="this.style.boxShadow=''">
-      <div style="position:relative;height:190px;overflow:hidden;background:rgba(255,255,255,0.06)">
+      <div style="position:relative;height:190px;overflow:hidden;background:#f1f5f9">
         ${p.imageData ?
           `<img src="${p.imageData}" style="width:100%;height:100%;object-fit:cover" alt="${p.title}">` :
           `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,${bg},${bg}cc)">
@@ -2200,16 +2200,16 @@ function renderGalleryCard(p) {
           </button>` : ''}
       </div>
       <div style="padding:14px">
-        <div style="font-weight:700;font-size:14px;margin-bottom:6px;color:#f0f4f8">${p.title}</div>
-        <div style="font-size:12px;color:rgba(255,255,255,0.55);margin-bottom:8px"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px;color:#1e293b">${p.title}</div>
+        <div style="font-size:12px;color:#64748b;margin-bottom:8px"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
         ${taggedStudents.length ? `
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
-            <i class="fas fa-user-tag" style="font-size:11px;color:rgba(255,255,255,0.45)"></i>
-            ${taggedStudents.slice(0,3).map(s => `<span style="font-size:11px;background:rgba(139,92,246,0.15);color:#5b21b6;padding:2px 8px;border-radius:10px">${s.name.split(' ')[0]}</span>`).join('')}
-            ${taggedStudents.length > 3 ? `<span style="font-size:11px;color:rgba(255,255,255,0.45)">+${taggedStudents.length-3}</span>` : ''}
+            <i class="fas fa-user-tag" style="font-size:11px;color:#94a3b8"></i>
+            ${taggedStudents.slice(0,3).map(s => `<span style="font-size:11px;background:#ede9fe;color:#5b21b6;padding:2px 8px;border-radius:10px">${s.name.split(' ')[0]}</span>`).join('')}
+            ${taggedStudents.length > 3 ? `<span style="font-size:11px;color:#94a3b8">+${taggedStudents.length-3}</span>` : ''}
           </div>
         ` : `<span style="font-size:11px;color:#cbd5e1"><i class="fas fa-users"></i> All students</span>`}
-        ${uploader ? `<div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:6px">By ${uploader.name}</div>` : ''}
+        ${uploader ? `<div style="font-size:11px;color:#94a3b8;margin-top:6px">By ${uploader.name}</div>` : ''}
       </div>
     </div>
   `;
@@ -2235,24 +2235,24 @@ function openGalleryLightbox(photoId) {
     </div>
     <div style="padding:20px">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px">
-        <h3 style="margin:0;font-size:18px;font-weight:800;color:#f0f4f8">${p.title}</h3>
+        <h3 style="margin:0;font-size:18px;font-weight:800;color:#1e293b">${p.title}</h3>
         ${cls ? `<span class="badge badge-indigo">${cls.name}</span>` : ''}
       </div>
-      ${p.description ? `<p style="color:rgba(255,255,255,0.55);margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
-      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:14px">
+      ${p.description ? `<p style="color:#64748b;margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#64748b;margin-bottom:14px">
         <span><i class="fas fa-calendar-alt"></i> ${formatDate(p.date)}</span>
         ${uploader ? `<span><i class="fas fa-user"></i> ${uploader.name}</span>` : ''}
       </div>
       ${taggedStudents.length ? `
         <div>
-          <div style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.45);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
+          <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             ${taggedStudents.map(s => {
               const scls = DB.getClass(s.classId);
-              return `<div style="display:flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,0.06);border-radius:20px;font-size:13px">
+              return `<div style="display:flex;align-items:center;gap:6px;padding:6px 12px;background:#f1f5f9;border-radius:20px;font-size:13px">
                 ${avatarHtml(s.name,'#6366f1','avatar-xs')}
                 <span style="font-weight:600">${s.name}</span>
-                ${scls ? `<span style="color:rgba(255,255,255,0.45)">${scls.name}</span>` : ''}
+                ${scls ? `<span style="color:#94a3b8">${scls.name}</span>` : ''}
               </div>`;
             }).join('')}
           </div>
@@ -2317,7 +2317,7 @@ function renderGalleryPreviews() {
   if (!wrap || !grid) return;
   countEl.textContent = `${_galSelectedFiles.length} photo${_galSelectedFiles.length !== 1 ? 's' : ''} selected`;
   grid.innerHTML = _galSelectedFiles.map((f, i) => `
-    <div style="position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1;background:rgba(255,255,255,0.06)">
+    <div style="position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1;background:#f1f5f9">
       <img src="${f.dataUrl}" style="width:100%;height:100%;object-fit:cover">
       <button onclick="removeGalleryFile(${i})" title="Remove"
         style="position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.6);border:none;color:#fff;cursor:pointer;font-size:10px;line-height:18px;text-align:center;padding:0">×</button>
@@ -2366,11 +2366,11 @@ function updateGalleryStudentList() {
   const list = document.getElementById('gallery-student-list');
   if (!list) return;
   list.innerHTML = students.length ? students.map(s => `
-    <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
+    <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
       <input type="checkbox" class="gal-student-cb" value="${s.id}" style="cursor:pointer">
       ${avatarHtml(s.name,'#6366f1','avatar-xs')} ${s.name}
     </label>
-  `).join('') : '<span style="font-size:13px;color:rgba(255,255,255,0.45)">No students found</span>';
+  `).join('') : '<span style="font-size:13px;color:#94a3b8">No students found</span>';
 }
 
 function saveGalleryItem() {

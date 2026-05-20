@@ -23,7 +23,7 @@ function confirmDialog(msg, onConfirm, confirmText = 'Delete', dangerMode = true
       <div class="modal-body" style="text-align:center;padding:32px">
         <div style="font-size:48px;margin-bottom:16px">${dangerMode ? '⚠️' : '❓'}</div>
         <h3 style="font-size:18px;font-weight:800;margin:0 0 12px">${dangerMode ? 'Confirm Delete' : 'Confirm Action'}</h3>
-        <p style="color:rgba(255,255,255,0.55);margin:0 0 24px">${msg}</p>
+        <p style="color:#64748b;margin:0 0 24px">${msg}</p>
         <div style="display:flex;gap:12px;justify-content:center">
           <button class="btn btn-secondary cancel-btn">Cancel</button>
           <button class="btn ${dangerMode ? 'btn-danger' : 'btn-primary'} confirm-btn">${confirmText}</button>
@@ -176,7 +176,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       <div class="impersonate-bar">
         <i class="fas fa-eye"></i>
         Viewing: ${user.name}
-        <button class="btn btn-xs" style="background:#fff;color:#fde68a;margin-left:auto" onclick="exitImpersonate()">
+        <button class="btn btn-xs" style="background:#fff;color:#92400e;margin-left:auto" onclick="exitImpersonate()">
           <i class="fas fa-sign-out-alt"></i> Exit
         </button>
       </div>` : ''}
@@ -216,11 +216,11 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
           <div style="display:flex;align-items:center;gap:8px">
-            <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);object-fit:cover;"/>
-            <span style="font-size:13px;color:rgba(255,255,255,0.55);font-weight:600">${data.meta.schoolName}</span>
+            <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:cover;"/>
+            <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
           </div>
-          <div style="width:1px;height:20px;background:rgba(255,255,255,0.1)"></div>
-          <span style="font-size:13px;color:rgba(255,255,255,0.55)">${user.name}</span>
+          <div style="width:1px;height:20px;background:#e2e8f0"></div>
+          <span style="font-size:13px;color:#64748b">${user.name}</span>
           ${avatarHtml(user.name, user.avatar)}
         </div>
       </div>
