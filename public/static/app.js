@@ -113,6 +113,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       { id: 'leaves', icon: 'fa-calendar-times', label: 'Leaves', badge: data.leaves.filter(l => l.status === 'pending').length || 0 },
       { id: 'announcements', icon: 'fa-bullhorn', label: 'Announcements' },
       { id: 'messages', icon: 'fa-comment-dots', label: 'Messages' },
+      { id: 'gallery', icon: 'fa-images', label: 'Gallery' },
     ];
 
     // Management tab only for superadmin (not impersonated)
@@ -142,6 +143,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       { id: 'parent-leaves', icon: 'fa-calendar-times', label: 'Apply Leave' },
       { id: 'parent-announcements', icon: 'fa-bullhorn', label: 'Announcements' },
       { id: 'parent-messages', icon: 'fa-comment-dots', label: 'Messages' },
+      { id: 'parent-gallery', icon: 'fa-images', label: 'Gallery' },
     ];
   }
 
