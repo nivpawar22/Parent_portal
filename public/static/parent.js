@@ -713,6 +713,133 @@ function parentSendMessage(toId) {
   if (msgArea) msgArea.scrollTop = msgArea.scrollHeight;
 }
 
+// ---- Gallery ----
+function renderParentGallery() {
+  currentParentTab = 'parent-gallery';
+  const child = getSelectedChild();
+  if (!child) {
+    renderLayout('parent-gallery', '<div class="empty-state" style="padding:80px"><i class="fas fa-images" style="font-size:64px;color:#c7d2fe"></i><h3>No Children Linked</h3></div>', 'Gallery');
+    return;
+  }
+
+  const data = DB.get();
+  const allPhotos = data.gallery || [];
+  const photos = allPhotos.filter(p =>
+    (p.studentIds || []).includes(child.id) || p.classId === child.classId
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const content = `
+    ${renderChildSelector(child)}
+
+    <div style="margin-bottom:20px">
+      <h3 style="font-size:16px;font-weight:700;color:#1e293b;margin:0 0 4px">Activity Gallery</h3>
+      <p style="color:#64748b;font-size:13px;margin:0">${photos.length} photo${photos.length!==1?'s':''} featuring ${child.name}</p>
+    </div>
+
+    ${photos.length === 0 ? `
+      <div class="empty-state" style="padding:80px">
+        <i class="fas fa-images" style="font-size:64px;color:#c7d2fe"></i>
+        <h3 style="margin:16px 0 8px">No Photos Yet</h3>
+        <p>Activity photos of ${child.name} will appear here when uploaded by the school</p>
+      </div>
+    ` : `
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px">
+        ${photos.map(p => renderParentGalleryCard(p, child)).join('')}
+      </div>
+    `}
+
+    <div class="modal-overlay" id="parent-gallery-lightbox" style="display:none" onclick="if(event.target===this)closeParentGalleryLightbox()">
+      <div id="parent-gallery-lightbox-content" style="background:#fff;border-radius:16px;max-width:720px;width:95%;overflow:hidden"></div>
+    </div>
+  `;
+
+  renderLayout('parent-gallery', content, 'Gallery', child.name);
+}
+
+function renderParentGalleryCard(p, child) {
+  const cls = p.classId ? DB.getClass(p.classId) : null;
+  const isTagged = (p.studentIds || []).includes(child.id);
+  const bgColors = ['#667eea','#764ba2','#10b981','#f59e0b','#ef4444','#6366f1'];
+  const bg = bgColors[Math.abs((p.id.charCodeAt(3) || 0)) % bgColors.length];
+
+  return `
+    <div class="card" style="padding:0;overflow:hidden;border-radius:14px;cursor:pointer;transition:box-shadow 0.2s"
+         onclick="openParentGalleryLightbox('${p.id}')"
+         onmouseenter="this.style.boxShadow='0 8px 30px rgba(99,102,241,0.18)'"
+         onmouseleave="this.style.boxShadow=''">
+      <div style="position:relative;height:175px;overflow:hidden;background:#f1f5f9">
+        ${p.imageData ?
+          `<img src="${p.imageData}" style="width:100%;height:100%;object-fit:cover" alt="${p.title}">` :
+          `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,${bg},${bg}cc)">
+            <i class="fas fa-image" style="font-size:40px;color:rgba(255,255,255,0.5)"></i>
+          </div>`
+        }
+        <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,rgba(0,0,0,0.35));pointer-events:none"></div>
+        ${isTagged ? `<span style="position:absolute;top:10px;right:10px;background:#6366f1;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px"><i class="fas fa-star"></i> Featured</span>` : ''}
+      </div>
+      <div style="padding:12px">
+        <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:4px">${p.title}</div>
+        <div style="font-size:12px;color:#64748b"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
+        ${cls ? `<div style="font-size:11px;color:#94a3b8;margin-top:4px">${cls.name}</div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function openParentGalleryLightbox(photoId) {
+  const data = DB.get();
+  const p = (data.gallery || []).find(g => g.id === photoId);
+  if (!p) return;
+  const child = getSelectedChild();
+  const cls = p.classId ? DB.getClass(p.classId) : null;
+  const taggedStudents = (p.studentIds || []).map(sid => DB.getStudent(sid)).filter(Boolean);
+  const uploader = DB.getUser(p.uploadedBy);
+
+  document.getElementById('parent-gallery-lightbox-content').innerHTML = `
+    <div style="position:relative">
+      ${p.imageData ?
+        `<img src="${p.imageData}" style="width:100%;max-height:420px;object-fit:cover;display:block" alt="${p.title}">` :
+        `<div style="height:260px;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center">
+          <i class="fas fa-image" style="font-size:64px;color:rgba(255,255,255,0.4)"></i>
+        </div>`
+      }
+      <button onclick="closeParentGalleryLightbox()" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;color:#fff;cursor:pointer;font-size:18px;line-height:36px;text-align:center">×</button>
+    </div>
+    <div style="padding:20px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <h3 style="margin:0;font-size:17px;font-weight:800;color:#1e293b;flex:1">${p.title}</h3>
+        ${cls ? `<span class="badge badge-indigo">${cls.name}</span>` : ''}
+      </div>
+      ${p.description ? `<p style="color:#64748b;margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#64748b;margin-bottom:${taggedStudents.length?'14px':'0'}">
+        <span><i class="fas fa-calendar-alt"></i> ${formatDate(p.date)}</span>
+        ${uploader ? `<span><i class="fas fa-chalkboard-teacher"></i> ${uploader.name}</span>` : ''}
+      </div>
+      ${taggedStudents.length ? `
+        <div style="background:#f8faff;border-radius:10px;padding:14px">
+          <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            ${taggedStudents.map(s => {
+              const isThisChild = s.id === (child||{}).id;
+              return '<div style="display:flex;align-items:center;gap:6px;padding:6px 12px;background:' + (isThisChild?'#ede9fe':'#fff') + ';border:1px solid ' + (isThisChild?'#6366f1':'#e2e8f0') + ';border-radius:20px;font-size:13px">'
+                + avatarHtml(s.name,'#6366f1','avatar-xs')
+                + '<span style="font-weight:600;color:' + (isThisChild?'#4f46e5':'#1e293b') + '">' + s.name + '</span>'
+                + (isThisChild ? '<i class="fas fa-star" style="font-size:10px;color:#6366f1"></i>' : '')
+                + '</div>';
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  document.getElementById('parent-gallery-lightbox').style.display = 'flex';
+}
+
+function closeParentGalleryLightbox() {
+  const lb = document.getElementById('parent-gallery-lightbox');
+  if (lb) lb.style.display = 'none';
+}
+
 // ---- Register parent routes ----
 registerRoute('parent-home', renderParentHome);
 registerRoute('parent-reports', renderParentReports);
@@ -723,3 +850,4 @@ registerRoute('parent-syllabus', renderParentSyllabus);
 registerRoute('parent-leaves', renderParentLeaves);
 registerRoute('parent-announcements', renderParentAnnouncements);
 registerRoute('parent-messages', renderParentMessages);
+registerRoute('parent-gallery', renderParentGallery);
