@@ -97,28 +97,28 @@ function renderParentHome() {
     <!-- Stats -->
     <div class="grid-4" style="margin-bottom:20px">
       <div class="stat-card" onclick="navigate('parent-attendance')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
+        <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
         <div style="font-size:28px;font-weight:900;color:#10b981">${att.pct}%</div>
         <div class="text-muted">Attendance</div>
-        <div style="font-size:12px;color:#94a3b8">${att.present}P · ${att.absent}A · ${att.late}L</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45)">${att.present}P · ${att.absent}A · ${att.late}L</div>
       </div>
       <div class="stat-card" onclick="navigate('parent-reports')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-star" style="color:#6366f1"></i></div>
+        <div class="stat-icon" style="background:rgba(139,92,246,0.15)"><i class="fas fa-star" style="color:#6366f1"></i></div>
         <div style="font-size:28px;font-weight:900;color:#6366f1">${avgScore !== null ? avgScore + '%' : 'N/A'}</div>
         <div class="text-muted">Avg. Grade</div>
-        <div style="font-size:12px;color:#94a3b8">${grades.length} subjects</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45)">${grades.length} subjects</div>
       </div>
       <div class="stat-card" onclick="navigate('parent-growth')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-chart-line" style="color:#10b981"></i></div>
+        <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-chart-line" style="color:#10b981"></i></div>
         <div style="font-size:28px;font-weight:900;color:#10b981">${lastGrowth ? lastGrowth.height + 'cm' : 'N/A'}</div>
         <div class="text-muted">Height</div>
-        <div style="font-size:12px;color:#94a3b8">${lastGrowth ? lastGrowth.weight + 'kg · BMI ' + lastGrowth.bmi : 'No data'}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45)">${lastGrowth ? lastGrowth.weight + 'kg · BMI ' + lastGrowth.bmi : 'No data'}</div>
       </div>
       <div class="stat-card" onclick="navigate('parent-leaves')" style="cursor:pointer">
         <div class="stat-icon" style="background:#fef3c7"><i class="fas fa-calendar-times" style="color:#f59e0b"></i></div>
         <div style="font-size:28px;font-weight:900;color:#f59e0b">${pendingLeaves}</div>
         <div class="text-muted">Pending Leaves</div>
-        <div style="font-size:12px;color:#94a3b8">${leaves.length} total applied</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45)">${leaves.length} total applied</div>
       </div>
     </div>
 
@@ -130,10 +130,10 @@ function renderParentHome() {
           <button class="btn btn-sm btn-secondary" onclick="navigate('parent-reports')">View All</button>
         </div>
         ${grades.slice(0, 5).map(g => `
-          <div class="flex-between" style="padding:8px 0;border-bottom:1px solid #f1f5f9">
+          <div class="flex-between" style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)">
             <div style="font-size:13px;font-weight:600">${g.subject}</div>
             <div style="display:flex;align-items:center;gap:10px">
-              <span style="font-size:13px;color:#64748b">${g.score}/${g.maxScore}</span>
+              <span style="font-size:13px;color:rgba(255,255,255,0.55)">${g.score}/${g.maxScore}</span>
               <span class="grade-badge ${gradeColor(g.grade)}">${g.grade}</span>
             </div>
           </div>`).join('')}
@@ -147,10 +147,10 @@ function renderParentHome() {
           <button class="btn btn-sm btn-secondary" onclick="navigate('parent-announcements')">View All</button>
         </div>
         ${anns.slice(0, 3).map(a => `
-          <div style="padding:10px 0;border-bottom:1px solid #f1f5f9">
+          <div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08)">
             <div style="font-size:13px;font-weight:600">${a.title}</div>
             <div class="text-muted" style="font-size:12px">${a.body.slice(0, 70)}...</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:4px">${formatDate(a.date)}</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:4px">${formatDate(a.date)}</div>
           </div>`).join('')}
         ${!anns.length ? '<p class="text-muted">No announcements</p>' : ''}
       </div>
@@ -186,12 +186,12 @@ function renderParentReports() {
       <!-- Summary -->
       <div class="grid-3" style="margin-bottom:24px">
         <div class="stat-card">
-          <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-percentage" style="color:#6366f1"></i></div>
+          <div class="stat-icon" style="background:rgba(139,92,246,0.15)"><i class="fas fa-percentage" style="color:#6366f1"></i></div>
           <div style="font-size:28px;font-weight:900;color:#6366f1">${avg}%</div>
           <div class="text-muted">Overall Average</div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-book" style="color:#10b981"></i></div>
+          <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-book" style="color:#10b981"></i></div>
           <div style="font-size:28px;font-weight:900;color:#10b981">${grades.length}</div>
           <div class="text-muted">Subjects Graded</div>
         </div>
@@ -212,7 +212,7 @@ function renderParentReports() {
               <td><strong>${g.subject}</strong></td>
               <td style="width:200px">${scoreBarHtml(g.score, g.maxScore)}</td>
               <td><span class="grade-badge ${gradeColor(g.grade)}">${g.grade}</span></td>
-              <td style="color:#64748b;font-size:13px">${g.teacherComment || '-'}</td>
+              <td style="color:rgba(255,255,255,0.55);font-size:13px">${g.teacherComment || '-'}</td>
             </tr>`).join('')}
           </tbody>
         </table>
@@ -255,12 +255,12 @@ function renderParentAttendance() {
     ${renderChildSelector(child)}
     <div class="grid-4" style="margin-bottom:20px">
       <div class="stat-card">
-        <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-check-circle" style="color:#10b981"></i></div>
+        <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-check-circle" style="color:#10b981"></i></div>
         <div style="font-size:28px;font-weight:900;color:#10b981">${att.present}</div>
         <div class="text-muted">Days Present</div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon" style="background:#fee2e2"><i class="fas fa-times-circle" style="color:#ef4444"></i></div>
+        <div class="stat-icon" style="background:rgba(239,68,68,0.15)"><i class="fas fa-times-circle" style="color:#ef4444"></i></div>
         <div style="font-size:28px;font-weight:900;color:#ef4444">${att.absent}</div>
         <div class="text-muted">Days Absent</div>
       </div>
@@ -270,7 +270,7 @@ function renderParentAttendance() {
         <div class="text-muted">Days Late</div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-percentage" style="color:#6366f1"></i></div>
+        <div class="stat-icon" style="background:rgba(139,92,246,0.15)"><i class="fas fa-percentage" style="color:#6366f1"></i></div>
         <div style="font-size:28px;font-weight:900;color:#6366f1">${att.pct}%</div>
         <div class="text-muted">Attendance Rate</div>
       </div>
@@ -314,12 +314,12 @@ function renderParentGrowth() {
     ${last ? `
     <div class="grid-3" style="margin-bottom:20px">
       <div class="stat-card">
-        <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-ruler-vertical" style="color:#10b981"></i></div>
+        <div class="stat-icon" style="background:rgba(16,185,129,0.15)"><i class="fas fa-ruler-vertical" style="color:#10b981"></i></div>
         <div style="font-size:28px;font-weight:900;color:#10b981">${last.height} cm</div>
         <div class="text-muted">Current Height</div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-weight" style="color:#6366f1"></i></div>
+        <div class="stat-icon" style="background:rgba(139,92,246,0.15)"><i class="fas fa-weight" style="color:#6366f1"></i></div>
         <div style="font-size:28px;font-weight:900;color:#6366f1">${last.weight} kg</div>
         <div class="text-muted">Current Weight</div>
       </div>
@@ -390,7 +390,7 @@ function renderParentActivities() {
       ${childActivities.length ? `
         <div class="grid-2">
           ${childActivities.map(a => `
-            <div style="padding:16px;border:2px solid #ede9fe;border-radius:14px">
+            <div style="padding:16px;border:1.5px solid rgba(139,92,246,0.3);border-radius:14px">
               <div style="font-size:16px;font-weight:700;color:#6366f1;margin-bottom:6px">${a.name}</div>
               <div class="text-muted"><i class="fas fa-calendar-day"></i> ${a.day}</div>
               <div class="text-muted"><i class="fas fa-clock"></i> ${a.time}</div>
@@ -456,7 +456,7 @@ function renderParentSyllabus() {
             const statusColors = { completed: '#10b981', in_progress: '#f59e0b', pending: '#94a3b8' };
             const statusLabels = { completed: 'Completed', in_progress: 'In Progress', pending: 'Upcoming' };
             return `
-            <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:8px">
+            <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);margin-bottom:8px">
               <div style="width:32px;height:32px;border-radius:50%;background:${statusColors[t.status]}20;display:flex;align-items:center;justify-content:center;flex-shrink:0">
                 <i class="fas ${t.status==='completed'?'fa-check':t.status==='in_progress'?'fa-spinner':'fa-clock'}" style="color:${statusColors[t.status]}"></i>
               </div>
@@ -492,7 +492,7 @@ function renderParentLeaves() {
         <div class="card-title" style="margin-bottom:16px"><i class="fas fa-plus-circle" style="color:#6366f1"></i> Apply for Leave</div>
         <div class="form-group">
           <label class="form-label">Student</label>
-          <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#f8fafc;border-radius:10px">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px;background:rgba(255,255,255,0.05);border-radius:10px">
             ${avatarHtml(child.name, '#6366f1')}
             <strong>${child.name}</strong>
           </div>
@@ -518,7 +518,7 @@ function renderParentLeaves() {
 
       <!-- Leave History -->
       <div class="card">
-        <div class="card-title" style="margin-bottom:16px"><i class="fas fa-history" style="color:#64748b"></i> Leave History</div>
+        <div class="card-title" style="margin-bottom:16px"><i class="fas fa-history" style="color:rgba(255,255,255,0.55)"></i> Leave History</div>
         ${leaves.length ? leaves.map(l => {
           const colors = { pending: 'yellow', approved: 'green', rejected: 'red' };
           const icons = { pending: 'fa-clock', approved: 'fa-check-circle', rejected: 'fa-times-circle' };
@@ -530,9 +530,9 @@ function renderParentLeaves() {
                   <i class="fas ${icons[l.status]}" style="color:${l.status==='approved'?'#10b981':l.status==='pending'?'#f59e0b':'#ef4444'}"></i>
                   ${formatDate(l.fromDate)} – ${formatDate(l.toDate)}
                 </div>
-                <div style="font-size:13px;color:#374151">${l.reason}</div>
-                ${l.reviewNote ? `<div style="font-size:12px;color:#64748b;margin-top:4px;padding:8px;background:#f8fafc;border-radius:6px">💬 ${l.reviewNote}</div>` : ''}
-                <div style="font-size:11px;color:#94a3b8;margin-top:4px">Applied: ${formatDate(l.appliedOn)}</div>
+                <div style="font-size:13px;color:#e2e8f0">${l.reason}</div>
+                ${l.reviewNote ? `<div style="font-size:12px;color:rgba(255,255,255,0.55);margin-top:4px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px">💬 ${l.reviewNote}</div>` : ''}
+                <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:4px">Applied: ${formatDate(l.appliedOn)}</div>
               </div>
               <span class="badge badge-${colors[l.status]}">${l.status.toUpperCase()}</span>
             </div>
@@ -579,13 +579,13 @@ function renderParentAnnouncements() {
         const poster = DB.getUser(a.postedBy);
         const cls = a.classId ? DB.getClass(a.classId) : null;
         return `
-        <div style="padding:16px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:12px">
+        <div style="padding:16px;border:1px solid rgba(255,255,255,0.12);border-radius:12px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
             <div style="font-size:16px;font-weight:700">${a.title}</div>
             ${cls ? `<span class="badge badge-blue">${cls.name}</span>` : '<span class="badge badge-purple">All School</span>'}
           </div>
-          <p style="color:#374151;font-size:14px;margin:0 0 10px;line-height:1.6">${a.body}</p>
-          <div style="font-size:12px;color:#94a3b8">
+          <p style="color:#e2e8f0;font-size:14px;margin:0 0 10px;line-height:1.6">${a.body}</p>
+          <div style="font-size:12px;color:rgba(255,255,255,0.45)">
             <i class="fas fa-user"></i> ${poster ? poster.name : 'School'}
             &nbsp;·&nbsp; <i class="fas fa-calendar"></i> ${formatDate(a.date)}
           </div>
@@ -619,14 +619,14 @@ function renderParentMessages() {
     <div class="grid-2" style="height:600px">
       <!-- Teacher list -->
       <div class="card" style="padding:0;overflow:hidden">
-        <div style="padding:16px;border-bottom:1px solid #e2e8f0;font-weight:700">Your Teachers</div>
+        <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.1);font-weight:700">Your Teachers</div>
         <div style="overflow-y:auto;height:calc(100% - 56px)">
           ${teachers.map(t => {
             const tMsgs = myMsgs.filter(m => m.from === t.id || m.to === t.id);
             const lastMsg = tMsgs[tMsgs.length - 1];
             const tClass = t.assignedClass ? DB.getClass(t.assignedClass) : null;
             return `
-            <div class="flex gap-3" style="padding:14px 16px;cursor:pointer;border-bottom:1px solid #f1f5f9;align-items:center;${parentMsgTeacherId===t.id?'background:#ede9fe':''}" onclick="parentMsgTeacherId='${t.id}';renderParentMessages()">
+            <div class="flex gap-3" style="padding:14px 16px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.08);align-items:center;${parentMsgTeacherId===t.id?'background:rgba(139,92,246,0.15)':''}" onclick="parentMsgTeacherId='${t.id}';renderParentMessages()">
               ${avatarHtml(t.name, t.avatar)}
               <div style="flex:1;overflow:hidden">
                 <div style="font-weight:600;font-size:14px">${t.name}</div>
@@ -647,7 +647,7 @@ function renderParentMessages() {
       <!-- Chat window -->
       <div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column" id="parent-chat-window">
         ${parentMsgTeacherId ? renderParentChatWindow(parentMsgTeacherId) : `
-        <div class="flex-center" style="height:100%;flex-direction:column;color:#94a3b8">
+        <div class="flex-center" style="height:100%;flex-direction:column;color:rgba(255,255,255,0.45)">
           <i class="fas fa-comment-dots" style="font-size:48px;margin-bottom:16px;opacity:0.4"></i>
           <p>Select a teacher to start chatting</p>
         </div>`}
@@ -667,7 +667,7 @@ function renderParentChatWindow(teacherId) {
   ).sort((a, b) => a.time.localeCompare(b.time));
 
   return `
-    <div style="padding:16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center">
+    <div style="padding:16px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:10px">
         ${teacher ? avatarHtml(teacher.name, teacher.avatar) : ''}
         <div>
@@ -687,7 +687,7 @@ function renderParentChatWindow(teacherId) {
         </div>`).join('')}
       ${!msgs.length ? '<div class="text-muted" style="text-align:center;margin:auto">Start the conversation with ${teacher ? teacher.name : "the teacher"}</div>' : ''}
     </div>
-    <div style="padding:14px;border-top:1px solid #e2e8f0;display:flex;gap:10px">
+    <div style="padding:14px;border-top:1px solid rgba(255,255,255,0.1);display:flex;gap:10px">
       <input class="form-control" id="parent-msg-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter')parentSendMessage('${teacherId}')"/>
       <button class="btn btn-primary" onclick="parentSendMessage('${teacherId}')"><i class="fas fa-paper-plane"></i></button>
     </div>`;
@@ -732,8 +732,8 @@ function renderParentGallery() {
     ${renderChildSelector(child)}
 
     <div style="margin-bottom:20px">
-      <h3 style="font-size:16px;font-weight:700;color:#1e293b;margin:0 0 4px">Activity Gallery</h3>
-      <p style="color:#64748b;font-size:13px;margin:0">${photos.length} photo${photos.length!==1?'s':''} featuring ${child.name}</p>
+      <h3 style="font-size:16px;font-weight:700;color:#f0f4f8;margin:0 0 4px">Activity Gallery</h3>
+      <p style="color:rgba(255,255,255,0.55);font-size:13px;margin:0">${photos.length} photo${photos.length!==1?'s':''} featuring ${child.name}</p>
     </div>
 
     ${photos.length === 0 ? `
@@ -767,7 +767,7 @@ function renderParentGalleryCard(p, child) {
          onclick="openParentGalleryLightbox('${p.id}')"
          onmouseenter="this.style.boxShadow='0 8px 30px rgba(99,102,241,0.18)'"
          onmouseleave="this.style.boxShadow=''">
-      <div style="position:relative;height:175px;overflow:hidden;background:#f1f5f9">
+      <div style="position:relative;height:175px;overflow:hidden;background:rgba(255,255,255,0.06)">
         ${p.imageData ?
           `<img src="${p.imageData}" style="width:100%;height:100%;object-fit:cover" alt="${p.title}">` :
           `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,${bg},${bg}cc)">
@@ -785,9 +785,9 @@ function renderParentGalleryCard(p, child) {
           </a>` : ''}
       </div>
       <div style="padding:12px">
-        <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:4px">${p.title}</div>
-        <div style="font-size:12px;color:#64748b"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
-        ${cls ? `<div style="font-size:11px;color:#94a3b8;margin-top:4px">${cls.name}</div>` : ''}
+        <div style="font-weight:700;font-size:13px;color:#f0f4f8;margin-bottom:4px">${p.title}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.55)"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
+        ${cls ? `<div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:4px">${cls.name}</div>` : ''}
       </div>
     </div>
   `;
@@ -820,17 +820,17 @@ function openParentGalleryLightbox(photoId) {
     </div>
     <div style="padding:20px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-        <h3 style="margin:0;font-size:17px;font-weight:800;color:#1e293b;flex:1">${p.title}</h3>
+        <h3 style="margin:0;font-size:17px;font-weight:800;color:#f0f4f8;flex:1">${p.title}</h3>
         ${cls ? `<span class="badge badge-indigo">${cls.name}</span>` : ''}
       </div>
-      ${p.description ? `<p style="color:#64748b;margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
-      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#64748b;margin-bottom:${taggedStudents.length?'14px':'0'}">
+      ${p.description ? `<p style="color:rgba(255,255,255,0.55);margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:${taggedStudents.length?'14px':'0'}">
         <span><i class="fas fa-calendar-alt"></i> ${formatDate(p.date)}</span>
         ${uploader ? `<span><i class="fas fa-chalkboard-teacher"></i> ${uploader.name}</span>` : ''}
       </div>
       ${taggedStudents.length ? `
-        <div style="background:#f8faff;border-radius:10px;padding:14px">
-          <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
+        <div style="background:rgba(255,255,255,0.05);border-radius:10px;padding:14px">
+          <div style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.45);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             ${taggedStudents.map(s => {
               const isThisChild = s.id === (child||{}).id;
