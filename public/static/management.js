@@ -684,7 +684,7 @@ function renderSettingsTab() {
       
       <!-- School Logo Preview -->
       <div style="display:flex;align-items:center;gap:16px;padding:16px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:20px">
-        <img src="${meta.schoolLogo || '/static/logo.svg'}" alt="School Logo" style="width:64px;height:64px;border-radius:12px;object-fit:contain;border:2px solid #e0e7ff;background:#fff"/>
+        <img src="${meta.schoolLogo || '/static/school-logo.png'}" alt="School Logo" style="width:64px;height:64px;border-radius:12px;object-fit:cover;border:2px solid #e0e7ff;background:#fff"/>
         <div>
           <div style="font-weight:700;color:#1e293b">${meta.schoolName}</div>
           <div style="font-size:12px;color:#64748b;margin-top:2px">School Logo & Name</div>

@@ -163,9 +163,9 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     <nav class="sidebar" id="sidebar">
       <div class="sidebar-logo">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-          <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="School Logo" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:#fff;object-fit:contain;flex-shrink:0;"/>
+          <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="School Logo" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:#fff;object-fit:cover;flex-shrink:0;"/>
           <div>
-            <h1 style="font-size:16px;font-weight:900;color:#fff;margin:0;line-height:1.2">SuperKids</h1>
+            <h1 style="font-size:16px;font-weight:900;color:#fff;margin:0;line-height:1.2">SuperKids India</h1>
             <p style="margin:0;font-size:10px;color:#a5b4fc">Preschool</p>
           </div>
         </div>
@@ -216,7 +216,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
           <div style="display:flex;align-items:center;gap:8px">
-            <img src="${data.meta.schoolLogo || '/static/logo.svg'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain;"/>
+            <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:cover;"/>
             <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
           </div>
           <div style="width:1px;height:20px;background:#e2e8f0"></div>
@@ -285,14 +285,13 @@ function renderLogin() {
         <!-- Logo & Branding -->
         <div style="text-align:center;margin-bottom:32px">
           <div style="position:relative;display:inline-block;margin-bottom:16px">
-            <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 8px 32px rgba(99,102,241,0.5)">
-              <img src="/static/logo.svg" alt="Logo" style="width:50px;height:50px;object-fit:contain;filter:brightness(0) invert(1)"/>
-            </div>
-            <div style="position:absolute;bottom:-2px;right:-2px;width:24px;height:24px;background:#10b981;border-radius:50%;border:2px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center">
-              <i class="fas fa-check" style="font-size:9px;color:#fff"></i>
+            <img src="/static/school-logo.png" alt="SuperKids India Preschool Logo"
+              style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.25);box-shadow:0 8px 32px rgba(0,0,0,0.4);display:block;margin:0 auto;background:#fff"/>
+            <div style="position:absolute;bottom:2px;right:2px;width:22px;height:22px;background:#10b981;border-radius:50%;border:2px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center">
+              <i class="fas fa-check" style="font-size:8px;color:#fff"></i>
             </div>
           </div>
-          <h1 style="font-size:24px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-0.5px">SuperKids Preschool</h1>
+          <h1 style="font-size:24px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-0.5px">SuperKids India Preschool</h1>
           <p style="color:rgba(255,255,255,0.5);font-size:13px;margin:0">School Management Portal</p>
         </div>
 
@@ -352,7 +351,7 @@ function renderLogin() {
         </button>
 
         <p style="text-align:center;margin-top:24px;font-size:11px;color:rgba(255,255,255,0.25)">
-          SuperKids Preschool Management System v3.0
+          SuperKids India Preschool Management System v3.0
         </p>
       </div>
     </div>`;
