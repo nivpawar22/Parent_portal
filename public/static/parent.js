@@ -775,7 +775,14 @@ function renderParentGalleryCard(p, child) {
           </div>`
         }
         <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,rgba(0,0,0,0.35));pointer-events:none"></div>
-        ${isTagged ? `<span style="position:absolute;top:10px;right:10px;background:#6366f1;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px"><i class="fas fa-star"></i> Featured</span>` : ''}
+        ${isTagged ? `<span style="position:absolute;top:10px;left:10px;background:#6366f1;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px"><i class="fas fa-star"></i> Featured</span>` : ''}
+        ${p.imageData ? `
+          <a href="${p.imageData}" download="${p.title.replace(/[^a-z0-9]/gi,'_')}.jpg"
+             onclick="event.stopPropagation()"
+             title="Download"
+             style="position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,0.5);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;text-decoration:none">
+            <i class="fas fa-download"></i>
+          </a>` : ''}
       </div>
       <div style="padding:12px">
         <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:4px">${p.title}</div>
@@ -804,6 +811,12 @@ function openParentGalleryLightbox(photoId) {
         </div>`
       }
       <button onclick="closeParentGalleryLightbox()" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;color:#fff;cursor:pointer;font-size:18px;line-height:36px;text-align:center">×</button>
+      ${p.imageData ? `
+        <a href="${p.imageData}" download="${p.title.replace(/[^a-z0-9]/gi,'_')}.jpg"
+           style="position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;padding:6px 14px;background:rgba(0,0,0,0.5);color:#fff;border-radius:20px;font-size:12px;font-weight:600;text-decoration:none;backdrop-filter:blur(4px)"
+           onclick="event.stopPropagation()">
+          <i class="fas fa-download"></i> Download
+        </a>` : ''}
     </div>
     <div style="padding:20px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">

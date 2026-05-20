@@ -2038,7 +2038,7 @@ function sendMessage(toId) {
 // ============================================================
 
 let _galFilterClass = '';
-let _galCurrentImage = null;
+let _galSelectedFiles = []; // array of {name, dataUrl}
 
 function renderGallery() {
   const data = DB.get();
@@ -2109,13 +2109,14 @@ function renderGallery() {
             <i class="fas fa-cloud-upload-alt" style="font-size:40px;color:#6366f1;margin-bottom:12px"></i>
             <p style="font-weight:600;color:#334155;margin:0 0 4px">Click to select or drag &amp; drop</p>
             <p style="font-size:12px;color:#94a3b8;margin:0">JPG, PNG, GIF up to 5MB</p>
-            <input type="file" id="gallery-file-input" accept="image/*" style="display:none" onchange="previewGalleryImage(this)">
+            <input type="file" id="gallery-file-input" accept="image/*" multiple style="display:none" onchange="previewGalleryImages(this)">
           </div>
-          <div id="gallery-preview-wrap" style="display:none;margin-bottom:20px;text-align:center">
-            <img id="gallery-preview" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid #e2e8f0" alt="Preview">
-            <button onclick="clearGalleryImage()" style="display:block;margin:8px auto 0;font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer">
-              <i class="fas fa-times"></i> Remove image
-            </button>
+          <div id="gallery-preview-wrap" style="display:none;margin-bottom:20px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <span id="gallery-preview-count" style="font-size:13px;font-weight:600;color:#1e293b"></span>
+              <button onclick="clearGalleryFiles()" style="font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer"><i class="fas fa-times"></i> Clear all</button>
+            </div>
+            <div id="gallery-preview-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px"></div>
           </div>
           <div class="form-group">
             <label class="form-label">Title <span style="color:#ef4444">*</span></label>
@@ -2153,7 +2154,7 @@ function renderGallery() {
         <div class="modal-footer">
           <button class="btn btn-secondary" onclick="closeGalleryModal()">Cancel</button>
           <button class="btn btn-primary" onclick="saveGalleryItem()">
-            <i class="fas fa-cloud-upload-alt"></i> Upload Photo
+            <i class="fas fa-cloud-upload-alt"></i> <span id="gal-upload-btn-text">Upload Photos</span>
           </button>
         </div>
       </div>
@@ -2268,7 +2269,7 @@ function closeGalleryLightbox() {
 }
 
 function openGalleryUpload() {
-  _galCurrentImage = null;
+  _galSelectedFiles = [];
   const modal = document.getElementById('gallery-upload-modal');
   if (!modal) return;
   modal.style.display = 'flex';
@@ -2279,6 +2280,8 @@ function openGalleryUpload() {
   document.getElementById('gallery-preview-wrap').style.display = 'none';
   document.getElementById('gallery-upload-area').style.display = 'block';
   document.querySelectorAll('.gal-student-cb').forEach(cb => { cb.checked = false; });
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = 'Upload Photos';
   updateGalleryStudentList();
 }
 
@@ -2287,37 +2290,72 @@ function closeGalleryModal() {
   if (modal) modal.style.display = 'none';
 }
 
-function previewGalleryImage(input) {
-  const file = input.files[0];
-  if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { showToast('Image too large (max 5MB)', 'error'); return; }
-  const reader = new FileReader();
-  reader.onload = e => {
-    _galCurrentImage = e.target.result;
-    document.getElementById('gallery-preview').src = _galCurrentImage;
-    document.getElementById('gallery-preview-wrap').style.display = 'block';
-    document.getElementById('gallery-upload-area').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
+function previewGalleryImages(input) {
+  const files = [...input.files];
+  if (!files.length) return;
+  const oversized = files.filter(f => f.size > 5 * 1024 * 1024);
+  if (oversized.length) showToast(`${oversized.length} file(s) over 5MB skipped`, 'warning');
+  const valid = files.filter(f => f.size <= 5 * 1024 * 1024 && f.type.startsWith('image/'));
+  if (!valid.length) return;
+  let loaded = 0;
+  valid.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      _galSelectedFiles.push({ name: file.name, dataUrl: e.target.result });
+      loaded++;
+      if (loaded === valid.length) renderGalleryPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderGalleryPreviews() {
+  const wrap = document.getElementById('gallery-preview-wrap');
+  const grid = document.getElementById('gallery-preview-grid');
+  const countEl = document.getElementById('gallery-preview-count');
+  const area = document.getElementById('gallery-upload-area');
+  if (!wrap || !grid) return;
+  countEl.textContent = `${_galSelectedFiles.length} photo${_galSelectedFiles.length !== 1 ? 's' : ''} selected`;
+  grid.innerHTML = _galSelectedFiles.map((f, i) => `
+    <div style="position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1;background:#f1f5f9">
+      <img src="${f.dataUrl}" style="width:100%;height:100%;object-fit:cover">
+      <button onclick="removeGalleryFile(${i})" title="Remove"
+        style="position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.6);border:none;color:#fff;cursor:pointer;font-size:10px;line-height:18px;text-align:center;padding:0">×</button>
+    </div>`).join('');
+  wrap.style.display = 'block';
+  area.style.display = _galSelectedFiles.length >= 20 ? 'none' : 'block';
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = `Upload ${_galSelectedFiles.length} Photo${_galSelectedFiles.length !== 1 ? 's' : ''}`;
+}
+
+function removeGalleryFile(index) {
+  _galSelectedFiles.splice(index, 1);
+  if (_galSelectedFiles.length === 0) clearGalleryFiles();
+  else renderGalleryPreviews();
 }
 
 function handleGalleryDrop(event) {
   event.preventDefault();
-  const file = event.dataTransfer.files[0];
-  if (!file || !file.type.startsWith('image/')) { showToast('Please drop an image file', 'warning'); return; }
+  const files = [...event.dataTransfer.files].filter(f => f.type.startsWith('image/'));
+  if (!files.length) { showToast('Please drop image files', 'warning'); return; }
   const input = document.getElementById('gallery-file-input');
   const dt = new DataTransfer();
-  dt.items.add(file);
+  files.forEach(f => dt.items.add(f));
   input.files = dt.files;
-  previewGalleryImage(input);
+  previewGalleryImages(input);
   document.getElementById('gallery-upload-area').style.borderColor = '#c7d2fe';
 }
 
-function clearGalleryImage() {
-  _galCurrentImage = null;
-  document.getElementById('gallery-preview-wrap').style.display = 'none';
-  document.getElementById('gallery-upload-area').style.display = 'block';
-  document.getElementById('gallery-file-input').value = '';
+function clearGalleryFiles() {
+  _galSelectedFiles = [];
+  const wrap = document.getElementById('gallery-preview-wrap');
+  const area = document.getElementById('gallery-upload-area');
+  if (wrap) wrap.style.display = 'none';
+  if (area) area.style.display = 'block';
+  const input = document.getElementById('gallery-file-input');
+  if (input) input.value = '';
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = 'Upload Photos';
 }
 
 function updateGalleryStudentList() {
@@ -2338,26 +2376,30 @@ function updateGalleryStudentList() {
 function saveGalleryItem() {
   const title = document.getElementById('gal-title').value.trim();
   if (!title) { showToast('Please enter a title', 'warning'); return; }
+  if (!_galSelectedFiles.length) { showToast('Please select at least one image', 'warning'); return; }
   const classId = document.getElementById('gal-class').value || null;
   const studentIds = [...document.querySelectorAll('.gal-student-cb:checked')].map(cb => cb.value);
+  const description = document.getElementById('gal-desc').value.trim();
+  const date = document.getElementById('gal-date').value || new Date().toISOString().split('T')[0];
   const user = Session.current();
 
-  const item = {
-    id: DB.genId('gal'),
-    title,
-    description: document.getElementById('gal-desc').value.trim(),
-    imageData: _galCurrentImage || '',
-    date: document.getElementById('gal-date').value || new Date().toISOString().split('T')[0],
-    classId,
-    studentIds,
-    uploadedBy: user.id,
-    createdAt: new Date().toISOString()
-  };
+  _galSelectedFiles.forEach((file, i) => {
+    DB.addGalleryItem({
+      id: DB.genId('gal'),
+      title: _galSelectedFiles.length === 1 ? title : `${title} (${i + 1})`,
+      description,
+      imageData: file.dataUrl,
+      date,
+      classId,
+      studentIds,
+      uploadedBy: user.id,
+      createdAt: new Date(Date.now() + i).toISOString()
+    });
+  });
 
-  DB.addGalleryItem(item);
-  DB.log(user.id, 'GALLERY_UPLOAD', 'Uploaded photo: ' + title);
+  DB.log(user.id, 'GALLERY_UPLOAD', `Uploaded ${_galSelectedFiles.length} photo(s): ${title}`);
   closeGalleryModal();
-  showToast('Photo uploaded successfully!', 'success');
+  showToast(`${_galSelectedFiles.length} photo${_galSelectedFiles.length !== 1 ? 's' : ''} uploaded!`, 'success');
   navigate('gallery');
 }
 
