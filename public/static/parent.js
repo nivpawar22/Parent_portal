@@ -43,6 +43,13 @@ function renderChildSelector(selected) {
 
 let currentParentTab = 'parent-home';
 
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good Morning';
+  if (h < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
 // ---- Home ----
 function renderParentHome() {
   currentParentTab = 'parent-home';
@@ -76,6 +83,10 @@ function renderParentHome() {
 
     <!-- Child header -->
     <div class="card" style="background:linear-gradient(135deg,#312e81,#4f46e5);color:#fff;margin-bottom:20px">
+      <div style="font-size:13px;color:#a5b4fc;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <span><i class="fas fa-sun" style="margin-right:6px"></i>${getGreeting()}, ${user.name.split(' ')[0]}!</span>
+        <span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+      </div>
       <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
         <div class="avatar avatar-xl" style="background:rgba(255,255,255,0.2);font-size:32px">${initials(child.name)}</div>
         <div style="flex:1">
@@ -94,19 +105,53 @@ function renderParentHome() {
       </div>
     </div>
 
+    <!-- Quick actions -->
+    <div class="quick-actions">
+      <div class="quick-btn" onclick="navigate('parent-leaves')">
+        <i class="fas fa-calendar-plus" style="color:#f59e0b"></i>
+        <span>Apply Leave</span>
+      </div>
+      <div class="quick-btn" onclick="navigate('parent-messages')">
+        <i class="fas fa-comment-dots" style="color:#6366f1"></i>
+        <span>Message Teacher</span>
+      </div>
+      <div class="quick-btn" onclick="navigate('parent-reports')">
+        <i class="fas fa-file-alt" style="color:#10b981"></i>
+        <span>View Reports</span>
+      </div>
+      <div class="quick-btn" onclick="navigate('parent-attendance')">
+        <i class="fas fa-calendar-check" style="color:#06b6d4"></i>
+        <span>Attendance</span>
+      </div>
+    </div>
+
     <!-- Stats -->
     <div class="grid-4" style="margin-bottom:20px">
       <div class="stat-card" onclick="navigate('parent-attendance')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-calendar-check" style="color:#10b981"></i></div>
-        <div style="font-size:28px;font-weight:900;color:#10b981">${att.pct}%</div>
-        <div class="text-muted">Attendance</div>
-        <div style="font-size:12px;color:#94a3b8">${att.present}P · ${att.absent}A · ${att.late}L</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          ${progressRingHtml(att.pct, '#10b981', 60)}
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1e293b">Attendance</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:3px">${att.present}P · ${att.absent}A · ${att.late}L</div>
+            <div style="margin-top:6px;font-size:11px;font-weight:600;color:${att.pct >= 90 ? '#10b981' : att.pct >= 75 ? '#f59e0b' : '#ef4444'}">
+              <i class="fas fa-${att.pct >= 90 ? 'check-circle' : att.pct >= 75 ? 'exclamation-circle' : 'times-circle'}"></i>
+              ${att.pct >= 90 ? 'Excellent' : att.pct >= 75 ? 'Average' : 'Needs attention'}
+            </div>
+          </div>
+        </div>
       </div>
       <div class="stat-card" onclick="navigate('parent-reports')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#ede9fe"><i class="fas fa-star" style="color:#6366f1"></i></div>
-        <div style="font-size:28px;font-weight:900;color:#6366f1">${avgScore !== null ? avgScore + '%' : 'N/A'}</div>
-        <div class="text-muted">Avg. Grade</div>
-        <div style="font-size:12px;color:#94a3b8">${grades.length} subjects</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          ${progressRingHtml(avgScore !== null ? avgScore : 0, '#6366f1', 60)}
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1e293b">Avg. Grade</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:3px">${grades.length} subject${grades.length !== 1 ? 's' : ''}</div>
+            <div style="margin-top:6px;font-size:11px;font-weight:600;color:${avgScore !== null && avgScore >= 80 ? '#10b981' : avgScore !== null && avgScore >= 60 ? '#f59e0b' : '#ef4444'}">
+              <i class="fas fa-star"></i>
+              ${avgScore !== null ? (avgScore >= 80 ? 'Performing well' : avgScore >= 60 ? 'Average' : 'Needs improvement') : 'No data yet'}
+            </div>
+          </div>
+        </div>
       </div>
       <div class="stat-card" onclick="navigate('parent-growth')" style="cursor:pointer">
         <div class="stat-icon" style="background:#d1fae5"><i class="fas fa-chart-line" style="color:#10b981"></i></div>
@@ -115,8 +160,8 @@ function renderParentHome() {
         <div style="font-size:12px;color:#94a3b8">${lastGrowth ? lastGrowth.weight + 'kg · BMI ' + lastGrowth.bmi : 'No data'}</div>
       </div>
       <div class="stat-card" onclick="navigate('parent-leaves')" style="cursor:pointer">
-        <div class="stat-icon" style="background:#fef3c7"><i class="fas fa-calendar-times" style="color:#f59e0b"></i></div>
-        <div style="font-size:28px;font-weight:900;color:#f59e0b">${pendingLeaves}</div>
+        <div class="stat-icon" style="background:${pendingLeaves ? '#fef3c7' : '#f0fdf4'}"><i class="fas fa-calendar-times" style="color:${pendingLeaves ? '#f59e0b' : '#10b981'}"></i></div>
+        <div style="font-size:28px;font-weight:900;color:${pendingLeaves ? '#f59e0b' : '#10b981'}">${pendingLeaves}</div>
         <div class="text-muted">Pending Leaves</div>
         <div style="font-size:12px;color:#94a3b8">${leaves.length} total applied</div>
       </div>

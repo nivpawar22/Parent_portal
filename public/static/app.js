@@ -75,6 +75,21 @@ function scoreBarHtml(score, max) {
   </div>`;
 }
 
+function progressRingHtml(pct, color, size = 60) {
+  const safePct = Math.min(Math.max(0, pct), 100);
+  const fontSize = Math.floor(size / 5.5);
+  return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0">
+    <svg viewBox="0 0 36 36" style="width:${size}px;height:${size}px;transform:rotate(-90deg)">
+      <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+        fill="none" stroke="#e2e8f0" stroke-width="3"/>
+      <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+        fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"
+        stroke-dasharray="${safePct}, 100"/>
+    </svg>
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:900;color:${color}">${pct}%</div>
+  </div>`;
+}
+
 function whatsappLink(phone, msg = '') {
   const clean = phone ? phone.replace(/\D/g, '') : '';
   if (!clean) return null;
@@ -132,7 +147,14 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       });
     }
   } else {
-    // parent
+    // parent — compute notification badges
+    const pChildren = DB.getStudentsByParent(user.id);
+    const pPendingLeaves = pChildren.reduce((sum, c) => sum + DB.getLeaves(c.id).filter(l => l.status === 'pending').length, 0);
+    const annCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const seenAnns = new Set();
+    pChildren.forEach(c => DB.getAnnouncements(c.classId, 'parent').forEach(a => { if (a.date >= annCutoff) seenAnns.add(a.id); }));
+    const pUnreadMsgs = (data.messages || []).filter(m => m.to === user.id && !m.read).length;
+
     navItems = [
       { id: 'parent-home', icon: 'fa-home', label: 'Home' },
       { id: 'parent-reports', icon: 'fa-file-alt', label: 'Report Cards' },
@@ -140,9 +162,9 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       { id: 'parent-growth', icon: 'fa-chart-line', label: 'Growth' },
       { id: 'parent-activities', icon: 'fa-running', label: 'Activities' },
       { id: 'parent-syllabus', icon: 'fa-book-open', label: 'Syllabus' },
-      { id: 'parent-leaves', icon: 'fa-calendar-times', label: 'Apply Leave' },
-      { id: 'parent-announcements', icon: 'fa-bullhorn', label: 'Announcements' },
-      { id: 'parent-messages', icon: 'fa-comment-dots', label: 'Messages' },
+      { id: 'parent-leaves', icon: 'fa-calendar-times', label: 'Apply Leave', badge: pPendingLeaves },
+      { id: 'parent-announcements', icon: 'fa-bullhorn', label: 'Announcements', badge: seenAnns.size },
+      { id: 'parent-messages', icon: 'fa-comment-dots', label: 'Messages', badge: pUnreadMsgs },
       { id: 'parent-gallery', icon: 'fa-images', label: 'Gallery' },
     ];
   }
@@ -206,21 +228,23 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     <!-- Main -->
     <div class="main-wrapper">
       <div class="topbar">
-        <div>
-          <button class="btn btn-secondary btn-sm" onclick="toggleSidebar()" style="display:none;margin-right:12px" id="menu-toggle">
+        <div class="topbar-left">
+          <button class="btn btn-secondary btn-sm" onclick="toggleSidebar()" style="margin-right:12px" id="menu-toggle">
             <i class="fas fa-bars"></i>
           </button>
-          <h2>${pageTitle}</h2>
-          ${breadcrumb ? `<div class="breadcrumb">${breadcrumb}</div>` : ''}
+          <div>
+            <h2 style="margin:0">${pageTitle}</h2>
+            ${breadcrumb ? `<div class="breadcrumb">${breadcrumb}</div>` : ''}
+          </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
-          <div style="display:flex;align-items:center;gap:8px">
+          <div class="topbar-school-info" style="display:flex;align-items:center;gap:8px">
             <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:cover;"/>
             <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
           </div>
-          <div style="width:1px;height:20px;background:#e2e8f0"></div>
-          <span style="font-size:13px;color:#64748b">${user.name}</span>
+          <div class="topbar-divider" style="width:1px;height:20px;background:#e2e8f0"></div>
+          <span class="topbar-username" style="font-size:13px;color:#64748b">${user.name}</span>
           ${avatarHtml(user.name, user.avatar)}
         </div>
       </div>
@@ -238,14 +262,20 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       </div>
     </div>`;
 
-  // Mobile menu
-  if (window.innerWidth <= 768) {
-    document.getElementById('menu-toggle').style.display = 'inline-flex';
-  }
 }
 
 function toggleSidebar() {
-  document.getElementById('sidebar').classList.toggle('open');
+  const sidebar = document.getElementById('sidebar');
+  const isOpen = sidebar.classList.toggle('open');
+  let overlay = document.getElementById('sidebar-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'sidebar-overlay';
+    overlay.className = 'sidebar-overlay';
+    overlay.onclick = () => { sidebar.classList.remove('open'); overlay.classList.remove('active'); };
+    document.body.appendChild(overlay);
+  }
+  overlay.classList.toggle('active', isOpen);
 }
 
 function exitImpersonate() {

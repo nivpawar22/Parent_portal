@@ -739,3 +739,77 @@ select.form-control { cursor: pointer; }
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* ---- Mobile sidebar overlay ---- */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 98;
+  backdrop-filter: blur(2px);
+}
+.sidebar-overlay.active { display: block; }
+
+/* ---- Hamburger toggle - CSS-driven visibility ---- */
+#menu-toggle { display: none; }
+
+/* ---- Topbar left section ---- */
+.topbar-left { display: flex; align-items: center; }
+
+/* ---- Mobile topbar improvements ---- */
+@media (max-width: 768px) {
+  #menu-toggle { display: inline-flex !important; }
+  .topbar-school-info { display: none !important; }
+  .topbar-divider { display: none !important; }
+  .topbar-username { display: none !important; }
+  .topbar h2 { font-size: 16px; }
+  .page-content { padding-bottom: 24px; }
+}
+
+/* ---- Notification badge pulse ---- */
+@keyframes badgePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+  50% { box-shadow: 0 0 0 4px rgba(239,68,68,0); }
+}
+.nav-item .badge { animation: badgePulse 2s ease-in-out infinite; }
+
+/* ---- Quick action buttons (Parent home) ---- */
+.quick-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.quick-btn {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  background: #fff;
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  transition: all 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+.quick-btn:hover {
+  border-color: #6366f1;
+  color: #6366f1;
+  background: #ede9fe;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99,102,241,0.15);
+}
+.quick-btn i { font-size: 22px; }
+
+@media (max-width: 480px) {
+  .quick-btn { min-width: calc(50% - 5px); }
+  .quick-actions { gap: 8px; }
+}
