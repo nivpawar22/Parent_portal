@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'SuperKids Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/logo.svg' },
+    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/school-logo.png' },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
@@ -147,7 +147,13 @@ const DB = (() => {
       { id: 'm1', from: 'p1', to: 'u2', studentId: 's1', text: 'Hello Mr. Carter, Emma was feeling unwell today. Will she miss the test tomorrow?', time: '2024-04-08 10:30', read: true, type: 'inapp' },
       { id: 'm2', from: 'u2', to: 'p1', studentId: 's1', text: 'Dear Mr. Johnson, no worries. Emma can take the makeup test on Friday. Please ensure she rests well.', time: '2024-04-08 11:15', read: true, type: 'inapp' },
     ],
-    activityLog: []
+    activityLog: [],
+    gallery: [
+      { id: 'gal1', title: 'Sports Day 2024', description: 'Annual sports day activities with fun races and games', imageData: '', date: '2024-04-10', classId: 'cls1', studentIds: ['s1', 's4'], uploadedBy: 'u2', createdAt: '2024-04-10T09:00:00' },
+      { id: 'gal2', title: 'Art Club Exhibition', description: 'Beautiful artwork made by our talented students', imageData: '', date: '2024-04-12', classId: null, studentIds: ['s1', 's5'], uploadedBy: 'u1', createdAt: '2024-04-12T14:00:00' },
+      { id: 'gal3', title: 'Science Lab Day', description: 'Students explored chemistry and physics experiments', imageData: '', date: '2024-04-15', classId: 'cls2', studentIds: ['s3'], uploadedBy: 'u3', createdAt: '2024-04-15T11:00:00' },
+      { id: 'gal4', title: 'School Field Trip', description: 'A fun day out visiting the nature museum', imageData: '', date: '2024-04-18', classId: 'cls1', studentIds: ['s1', 's2', 's4'], uploadedBy: 'u2', createdAt: '2024-04-18T08:30:00' }
+    ]
   };
 
   function load() {
@@ -294,6 +300,28 @@ const DB = (() => {
     }).sort((a, b) => b.date.localeCompare(a.date));
   }
 
+  // ---- Gallery helpers ----
+  function getGallery(studentId = null, classId = null) {
+    const gallery = _data.gallery || [];
+    return gallery.filter(p => {
+      if (studentId && !(p.studentIds || []).includes(studentId)) return false;
+      if (classId && p.classId && p.classId !== classId) return false;
+      return true;
+    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  function addGalleryItem(item) {
+    if (!_data.gallery) _data.gallery = [];
+    _data.gallery.unshift(item);
+    commit();
+  }
+
+  function deleteGalleryItem(id) {
+    if (!_data.gallery) return;
+    _data.gallery = _data.gallery.filter(g => g.id !== id);
+    commit();
+  }
+
   // ---- Activity log ----
   function log(userId, action, details) {
     _data.activityLog.unshift({ id: genId('log'), userId, action, details, time: new Date().toISOString() });
@@ -342,6 +370,7 @@ const DB = (() => {
     getLeaves,
     getSyllabus,
     getAnnouncements,
+    getGallery, addGalleryItem, deleteGalleryItem,
     calcGrade, calcBMI,
     defaults
   };

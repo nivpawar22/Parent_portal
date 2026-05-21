@@ -2033,6 +2033,384 @@ function sendMessage(toId) {
   if (msgArea) msgArea.scrollTop = msgArea.scrollHeight;
 }
 
+// ============================================================
+// Gallery (Admin)
+// ============================================================
+
+let _galFilterClass = '';
+let _galSelectedFiles = []; // array of {name, dataUrl}
+
+function renderGallery() {
+  const data = DB.get();
+  const user = Session.current();
+  const isSubAdmin = user.role === 'subadmin';
+  const myClassId = isSubAdmin ? user.assignedClass : null;
+
+  let photos = DB.getGallery();
+  if (myClassId) {
+    photos = photos.filter(p =>
+      !p.classId || p.classId === myClassId ||
+      (p.studentIds || []).some(sid => (DB.getStudent(sid) || {}).classId === myClassId)
+    );
+  }
+  if (_galFilterClass) {
+    photos = photos.filter(p =>
+      !p.classId || p.classId === _galFilterClass ||
+      (p.studentIds || []).some(sid => (DB.getStudent(sid) || {}).classId === _galFilterClass)
+    );
+  }
+
+  const allClasses = myClassId ? [DB.getClass(myClassId)].filter(Boolean) : data.classes;
+
+  const content = `
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        ${!myClassId ? `
+        <select class="form-control" style="width:180px" onchange="_galFilterClass=this.value;navigate('gallery')">
+          <option value="">All Classes</option>
+          ${data.classes.map(c => `<option value="${c.id}"${_galFilterClass===c.id?' selected':''}>${c.name}</option>`).join('')}
+        </select>` : `<span class="badge badge-indigo">${(DB.getClass(myClassId)||{}).name||''}</span>`}
+        <span style="font-size:13px;color:#64748b">${photos.length} photo${photos.length!==1?'s':''}</span>
+      </div>
+      <button class="btn btn-primary" onclick="openGalleryUpload()">
+        <i class="fas fa-cloud-upload-alt"></i> Upload Photo
+      </button>
+    </div>
+
+    ${photos.length === 0 ? `
+      <div class="empty-state" style="padding:80px">
+        <i class="fas fa-images" style="font-size:64px;color:#c7d2fe"></i>
+        <h3 style="margin:16px 0 8px">No Photos Yet</h3>
+        <p>Upload activity photos to share with parents</p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="openGalleryUpload()">
+          <i class="fas fa-plus"></i> Upload First Photo
+        </button>
+      </div>
+    ` : `
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px">
+        ${photos.map(p => renderGalleryCard(p)).join('')}
+      </div>
+    `}
+
+    <!-- Upload Modal -->
+    <div class="modal-overlay" id="gallery-upload-modal" style="display:none">
+      <div class="modal" style="max-width:560px;max-height:90vh;overflow-y:auto">
+        <div class="modal-header">
+          <h3 class="modal-title"><i class="fas fa-cloud-upload-alt" style="color:#6366f1"></i> Upload Activity Photo</h3>
+          <button class="modal-close" onclick="closeGalleryModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <div id="gallery-upload-area"
+               style="border:2px dashed #c7d2fe;border-radius:12px;padding:32px;text-align:center;cursor:pointer;background:#f8faff;margin-bottom:20px;transition:border-color 0.2s"
+               onclick="document.getElementById('gallery-file-input').click()"
+               ondragover="event.preventDefault();this.style.borderColor='#6366f1'"
+               ondragleave="this.style.borderColor='#c7d2fe'"
+               ondrop="handleGalleryDrop(event)">
+            <i class="fas fa-cloud-upload-alt" style="font-size:40px;color:#6366f1;margin-bottom:12px"></i>
+            <p style="font-weight:600;color:#334155;margin:0 0 4px">Click to select or drag &amp; drop</p>
+            <p style="font-size:12px;color:#94a3b8;margin:0">JPG, PNG, GIF up to 5MB</p>
+            <input type="file" id="gallery-file-input" accept="image/*" multiple style="display:none" onchange="previewGalleryImages(this)">
+          </div>
+          <div id="gallery-preview-wrap" style="display:none;margin-bottom:20px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <span id="gallery-preview-count" style="font-size:13px;font-weight:600;color:#1e293b"></span>
+              <button onclick="clearGalleryFiles()" style="font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer"><i class="fas fa-times"></i> Clear all</button>
+            </div>
+            <div id="gallery-preview-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Title <span style="color:#ef4444">*</span></label>
+            <input id="gal-title" class="form-control" placeholder="e.g. Sports Day 2024">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea id="gal-desc" class="form-control" rows="2" placeholder="Optional description of this activity"></textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group">
+              <label class="form-label">Date</label>
+              <input id="gal-date" class="form-control" type="date">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Class</label>
+              <select id="gal-class" class="form-control" onchange="updateGalleryStudentList()">
+                <option value="">All Classes</option>
+                ${allClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label"><i class="fas fa-user-tag"></i> Tag Students <span style="font-size:12px;font-weight:400;color:#94a3b8">(optional)</span></label>
+            <div id="gallery-student-list" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;min-height:52px">
+              ${DB.getStudents(myClassId).map(s => `
+                <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
+                  <input type="checkbox" class="gal-student-cb" value="${s.id}" style="cursor:pointer">
+                  ${avatarHtml(s.name,'#6366f1','avatar-xs')} ${s.name}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeGalleryModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="saveGalleryItem()">
+            <i class="fas fa-cloud-upload-alt"></i> <span id="gal-upload-btn-text">Upload Photos</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox -->
+    <div class="modal-overlay" id="gallery-lightbox" style="display:none" onclick="if(event.target===this)closeGalleryLightbox()">
+      <div id="gallery-lightbox-content" style="background:#fff;border-radius:16px;max-width:780px;width:95%;overflow:hidden"></div>
+    </div>
+  `;
+
+  renderLayout('gallery', content, 'Gallery', 'Activity Photos & Daily Life');
+}
+
+function renderGalleryCard(p) {
+  const cls = p.classId ? DB.getClass(p.classId) : null;
+  const taggedStudents = (p.studentIds || []).map(sid => DB.getStudent(sid)).filter(Boolean);
+  const uploader = DB.getUser(p.uploadedBy);
+  const user = Session.current();
+  const canDel = Session.canDelete() || (user && p.uploadedBy === user.id);
+  const bgColors = ['#667eea','#764ba2','#10b981','#f59e0b','#ef4444','#6366f1'];
+  const bg = bgColors[Math.abs(p.id.charCodeAt(3) || 0) % bgColors.length];
+
+  return `
+    <div class="card" style="padding:0;overflow:hidden;border-radius:14px;transition:box-shadow 0.2s;cursor:pointer"
+         onclick="openGalleryLightbox('${p.id}')"
+         onmouseenter="this.style.boxShadow='0 8px 30px rgba(99,102,241,0.18)'"
+         onmouseleave="this.style.boxShadow=''">
+      <div style="position:relative;height:190px;overflow:hidden;background:#f1f5f9">
+        ${p.imageData ?
+          `<img src="${p.imageData}" style="width:100%;height:100%;object-fit:cover" alt="${p.title}">` :
+          `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,${bg},${bg}cc)">
+            <i class="fas fa-image" style="font-size:44px;color:rgba(255,255,255,0.5)"></i>
+          </div>`
+        }
+        <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 50%,rgba(0,0,0,0.35));pointer-events:none"></div>
+        ${cls ? `<span style="position:absolute;top:10px;left:10px;background:rgba(99,102,241,0.9);color:#fff;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">${cls.name}</span>` : ''}
+        ${canDel ? `
+          <button class="btn btn-danger btn-xs"
+            style="position:absolute;top:8px;right:8px;opacity:0.9"
+            onclick="event.stopPropagation();deleteGalleryPhoto('${p.id}')">
+            <i class="fas fa-trash"></i>
+          </button>` : ''}
+      </div>
+      <div style="padding:14px">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px;color:#1e293b">${p.title}</div>
+        <div style="font-size:12px;color:#64748b;margin-bottom:8px"><i class="fas fa-calendar-alt" style="margin-right:4px"></i>${formatDate(p.date)}</div>
+        ${taggedStudents.length ? `
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+            <i class="fas fa-user-tag" style="font-size:11px;color:#94a3b8"></i>
+            ${taggedStudents.slice(0,3).map(s => `<span style="font-size:11px;background:#ede9fe;color:#5b21b6;padding:2px 8px;border-radius:10px">${s.name.split(' ')[0]}</span>`).join('')}
+            ${taggedStudents.length > 3 ? `<span style="font-size:11px;color:#94a3b8">+${taggedStudents.length-3}</span>` : ''}
+          </div>
+        ` : `<span style="font-size:11px;color:#cbd5e1"><i class="fas fa-users"></i> All students</span>`}
+        ${uploader ? `<div style="font-size:11px;color:#94a3b8;margin-top:6px">By ${uploader.name}</div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function openGalleryLightbox(photoId) {
+  const data = DB.get();
+  const p = (data.gallery || []).find(g => g.id === photoId);
+  if (!p) return;
+  const cls = p.classId ? DB.getClass(p.classId) : null;
+  const taggedStudents = (p.studentIds || []).map(sid => DB.getStudent(sid)).filter(Boolean);
+  const uploader = DB.getUser(p.uploadedBy);
+
+  document.getElementById('gallery-lightbox-content').innerHTML = `
+    <div style="position:relative">
+      ${p.imageData ?
+        `<img src="${p.imageData}" style="width:100%;max-height:460px;object-fit:cover;display:block" alt="${p.title}">` :
+        `<div style="height:280px;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center">
+          <i class="fas fa-image" style="font-size:64px;color:rgba(255,255,255,0.4)"></i>
+        </div>`
+      }
+      <button onclick="closeGalleryLightbox()" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;color:#fff;cursor:pointer;font-size:18px;line-height:36px;text-align:center">×</button>
+    </div>
+    <div style="padding:20px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px">
+        <h3 style="margin:0;font-size:18px;font-weight:800;color:#1e293b">${p.title}</h3>
+        ${cls ? `<span class="badge badge-indigo">${cls.name}</span>` : ''}
+      </div>
+      ${p.description ? `<p style="color:#64748b;margin:0 0 12px;font-size:14px">${p.description}</p>` : ''}
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#64748b;margin-bottom:14px">
+        <span><i class="fas fa-calendar-alt"></i> ${formatDate(p.date)}</span>
+        ${uploader ? `<span><i class="fas fa-user"></i> ${uploader.name}</span>` : ''}
+      </div>
+      ${taggedStudents.length ? `
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em">Students in this photo</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            ${taggedStudents.map(s => {
+              const scls = DB.getClass(s.classId);
+              return `<div style="display:flex;align-items:center;gap:6px;padding:6px 12px;background:#f1f5f9;border-radius:20px;font-size:13px">
+                ${avatarHtml(s.name,'#6366f1','avatar-xs')}
+                <span style="font-weight:600">${s.name}</span>
+                ${scls ? `<span style="color:#94a3b8">${scls.name}</span>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  document.getElementById('gallery-lightbox').style.display = 'flex';
+}
+
+function closeGalleryLightbox() {
+  const lb = document.getElementById('gallery-lightbox');
+  if (lb) lb.style.display = 'none';
+}
+
+function openGalleryUpload() {
+  _galSelectedFiles = [];
+  const modal = document.getElementById('gallery-upload-modal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  document.getElementById('gal-title').value = '';
+  document.getElementById('gal-desc').value = '';
+  document.getElementById('gal-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('gal-class').value = '';
+  document.getElementById('gallery-preview-wrap').style.display = 'none';
+  document.getElementById('gallery-upload-area').style.display = 'block';
+  document.querySelectorAll('.gal-student-cb').forEach(cb => { cb.checked = false; });
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = 'Upload Photos';
+  updateGalleryStudentList();
+}
+
+function closeGalleryModal() {
+  const modal = document.getElementById('gallery-upload-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function previewGalleryImages(input) {
+  const files = [...input.files];
+  if (!files.length) return;
+  const oversized = files.filter(f => f.size > 5 * 1024 * 1024);
+  if (oversized.length) showToast(`${oversized.length} file(s) over 5MB skipped`, 'warning');
+  const valid = files.filter(f => f.size <= 5 * 1024 * 1024 && f.type.startsWith('image/'));
+  if (!valid.length) return;
+  let loaded = 0;
+  valid.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      _galSelectedFiles.push({ name: file.name, dataUrl: e.target.result });
+      loaded++;
+      if (loaded === valid.length) renderGalleryPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderGalleryPreviews() {
+  const wrap = document.getElementById('gallery-preview-wrap');
+  const grid = document.getElementById('gallery-preview-grid');
+  const countEl = document.getElementById('gallery-preview-count');
+  const area = document.getElementById('gallery-upload-area');
+  if (!wrap || !grid) return;
+  countEl.textContent = `${_galSelectedFiles.length} photo${_galSelectedFiles.length !== 1 ? 's' : ''} selected`;
+  grid.innerHTML = _galSelectedFiles.map((f, i) => `
+    <div style="position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1;background:#f1f5f9">
+      <img src="${f.dataUrl}" style="width:100%;height:100%;object-fit:cover">
+      <button onclick="removeGalleryFile(${i})" title="Remove"
+        style="position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.6);border:none;color:#fff;cursor:pointer;font-size:10px;line-height:18px;text-align:center;padding:0">×</button>
+    </div>`).join('');
+  wrap.style.display = 'block';
+  area.style.display = _galSelectedFiles.length >= 20 ? 'none' : 'block';
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = `Upload ${_galSelectedFiles.length} Photo${_galSelectedFiles.length !== 1 ? 's' : ''}`;
+}
+
+function removeGalleryFile(index) {
+  _galSelectedFiles.splice(index, 1);
+  if (_galSelectedFiles.length === 0) clearGalleryFiles();
+  else renderGalleryPreviews();
+}
+
+function handleGalleryDrop(event) {
+  event.preventDefault();
+  const files = [...event.dataTransfer.files].filter(f => f.type.startsWith('image/'));
+  if (!files.length) { showToast('Please drop image files', 'warning'); return; }
+  const input = document.getElementById('gallery-file-input');
+  const dt = new DataTransfer();
+  files.forEach(f => dt.items.add(f));
+  input.files = dt.files;
+  previewGalleryImages(input);
+  document.getElementById('gallery-upload-area').style.borderColor = '#c7d2fe';
+}
+
+function clearGalleryFiles() {
+  _galSelectedFiles = [];
+  const wrap = document.getElementById('gallery-preview-wrap');
+  const area = document.getElementById('gallery-upload-area');
+  if (wrap) wrap.style.display = 'none';
+  if (area) area.style.display = 'block';
+  const input = document.getElementById('gallery-file-input');
+  if (input) input.value = '';
+  const btn = document.getElementById('gal-upload-btn-text');
+  if (btn) btn.textContent = 'Upload Photos';
+}
+
+function updateGalleryStudentList() {
+  const classId = document.getElementById('gal-class') ? document.getElementById('gal-class').value : '';
+  const user = Session.current();
+  const myClassId = user.role === 'subadmin' ? user.assignedClass : null;
+  const students = DB.getStudents(classId || myClassId || null);
+  const list = document.getElementById('gallery-student-list');
+  if (!list) return;
+  list.innerHTML = students.length ? students.map(s => `
+    <label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;cursor:pointer;font-size:13px;font-weight:500;user-select:none">
+      <input type="checkbox" class="gal-student-cb" value="${s.id}" style="cursor:pointer">
+      ${avatarHtml(s.name,'#6366f1','avatar-xs')} ${s.name}
+    </label>
+  `).join('') : '<span style="font-size:13px;color:#94a3b8">No students found</span>';
+}
+
+function saveGalleryItem() {
+  const title = document.getElementById('gal-title').value.trim();
+  if (!title) { showToast('Please enter a title', 'warning'); return; }
+  if (!_galSelectedFiles.length) { showToast('Please select at least one image', 'warning'); return; }
+  const classId = document.getElementById('gal-class').value || null;
+  const studentIds = [...document.querySelectorAll('.gal-student-cb:checked')].map(cb => cb.value);
+  const description = document.getElementById('gal-desc').value.trim();
+  const date = document.getElementById('gal-date').value || new Date().toISOString().split('T')[0];
+  const user = Session.current();
+
+  _galSelectedFiles.forEach((file, i) => {
+    DB.addGalleryItem({
+      id: DB.genId('gal'),
+      title: _galSelectedFiles.length === 1 ? title : `${title} (${i + 1})`,
+      description,
+      imageData: file.dataUrl,
+      date,
+      classId,
+      studentIds,
+      uploadedBy: user.id,
+      createdAt: new Date(Date.now() + i).toISOString()
+    });
+  });
+
+  DB.log(user.id, 'GALLERY_UPLOAD', `Uploaded ${_galSelectedFiles.length} photo(s): ${title}`);
+  closeGalleryModal();
+  showToast(`${_galSelectedFiles.length} photo${_galSelectedFiles.length !== 1 ? 's' : ''} uploaded!`, 'success');
+  navigate('gallery');
+}
+
+function deleteGalleryPhoto(id) {
+  confirmDialog('Delete this photo? This cannot be undone.', () => {
+    DB.deleteGalleryItem(id);
+    showToast('Photo deleted', 'success');
+    navigate('gallery');
+  });
+}
+
 // ---- Register all admin routes ----
 registerRoute('dashboard', renderDashboard);
 registerRoute('students', renderStudents);
@@ -2045,3 +2423,4 @@ registerRoute('syllabus', renderSyllabus);
 registerRoute('leaves', renderLeaves);
 registerRoute('announcements', renderAnnouncements);
 registerRoute('messages', renderMessages);
+registerRoute('gallery', renderGallery);
