@@ -70,13 +70,15 @@ function renderParentHome() {
   const cls = DB.getClass(child.classId);
   const teacher = cls ? DB.getClassTeacher(child.classId) : null;
   const att = DB.getAttendanceSummary(child.id);
-  const grades = DB.getGrades(child.id, 'Term 1', '2024');
+  const grades = DB.getGrades(child.id, 'Semester 1', '2024');
   const avgScore = grades.length ? Math.round(grades.reduce((s, g) => s + (g.score / g.maxScore * 100), 0) / grades.length) : null;
   const growth = DB.getGrowth(child.id);
   const lastGrowth = growth[growth.length - 1];
   const leaves = DB.getLeaves(child.id);
   const pendingLeaves = leaves.filter(l => l.status === 'pending').length;
   const anns = DB.getAnnouncements(child.classId, 'parent');
+  const today = new Date().toISOString().split('T')[0];
+  const upcomingEvents = DB.getEvents(child.classId).filter(e => e.date >= today).slice(0, 4);
 
   const content = `
     ${renderChildSelector(child)}
@@ -199,7 +201,35 @@ function renderParentHome() {
           </div>`).join('')}
         ${!anns.length ? '<p class="text-muted">No announcements</p>' : ''}
       </div>
-    </div>`;
+    </div>
+
+    ${upcomingEvents.length ? `
+    <!-- Upcoming Events -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar-alt" style="color:#6366f1"></i> Upcoming Events</div>
+        <button class="btn btn-sm btn-secondary" onclick="navigate('parent-events')">View All</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+        ${upcomingEvents.map(ev => {
+          const typeColors = { sports:'#10b981', academic:'#6366f1', cultural:'#8b5cf6', holiday:'#ef4444', meeting:'#f59e0b' };
+          const evCls = ev.classId ? DB.getClass(ev.classId) : null;
+          const color = typeColors[ev.type] || '#6366f1';
+          const d = new Date(ev.date);
+          return `<div style="border:2px solid ${color}30;border-radius:12px;padding:14px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="navigate('parent-events')">
+            <div style="text-align:center;background:${color}15;border-radius:10px;padding:8px 12px;min-width:52px;flex-shrink:0">
+              <div style="font-size:20px;font-weight:900;color:${color};line-height:1">${d.getDate()}</div>
+              <div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600">${d.toLocaleDateString('en-US',{month:'short'})}</div>
+            </div>
+            <div style="flex:1;overflow:hidden">
+              <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ev.title}</div>
+              <div style="font-size:11px;color:#64748b">${ev.time || ''} ${evCls ? '· ' + evCls.name : '· All School'}</div>
+              <span style="font-size:10px;font-weight:700;color:${color};text-transform:capitalize">${ev.type}</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : ''}`;
 
   renderLayout('parent-home', content, 'Parent Dashboard', user.name);
 }
@@ -210,8 +240,11 @@ function renderParentReports() {
   const child = getSelectedChild();
   if (!child) { renderParentHome(); return; }
 
-  const terms = ['Term 1', 'Term 2', 'Term 3'];
-  const [termFilter, setTermFilter] = [window._parentTermFilter || 'Term 1', (v) => { window._parentTermFilter = v; }];
+  const terms = ['Semester 1', 'Semester 2', 'Final Result'];
+  const termFilter = window._parentTermFilter || 'Semester 1';
+
+  if (termFilter === 'Final Result') { renderParentFinalResult(child); return; }
+
   const grades = DB.getGrades(child.id, termFilter, '2024');
   const cls = DB.getClass(child.classId);
 
@@ -223,8 +256,8 @@ function renderParentReports() {
     <div class="card">
       <div class="card-header">
         <div class="card-title"><i class="fas fa-file-alt" style="color:#6366f1"></i> Report Card – ${child.name}</div>
-        <div style="display:flex;gap:8px">
-          ${terms.map(t => `<button class="btn btn-sm ${termFilter===t?'btn-primary':'btn-secondary'}" onclick="window._parentTermFilter='${t}';renderParentReports()">${t}</button>`).join('')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${terms.map(t => `<button class="btn btn-sm ${termFilter===t ? (t==='Final Result'?'btn-warning':'btn-primary') : 'btn-secondary'}" onclick="window._parentTermFilter='${t}';renderParentReports()">${t==='Final Result'?'<i class=\\"fas fa-trophy\\"></i> ':''} ${t}</button>`).join('')}
         </div>
       </div>
 
@@ -898,6 +931,334 @@ function closeParentGalleryLightbox() {
   if (lb) lb.style.display = 'none';
 }
 
+// ---- Final Result ----
+function renderParentFinalResult(child) {
+  const data = DB.get();
+  const cls = DB.getClass(child.classId);
+  const teacher = cls ? DB.getClassTeacher(child.classId) : null;
+  const gradesS1 = DB.getGrades(child.id, 'Semester 1', '2024');
+  const gradesS2 = DB.getGrades(child.id, 'Semester 2', '2024');
+  const allSubjects = [...new Set([...gradesS1.map(g => g.subject), ...gradesS2.map(g => g.subject)])];
+  const subjectData = allSubjects.map(subj => {
+    const s1 = gradesS1.find(g => g.subject === subj);
+    const s2 = gradesS2.find(g => g.subject === subj);
+    const scores = [s1, s2].filter(Boolean);
+    const avgPct = scores.length ? Math.round(scores.reduce((sum, g) => sum + (g.score / g.maxScore * 100), 0) / scores.length) : 0;
+    return { subject: subj, s1Pct: s1 ? Math.round(s1.score/s1.maxScore*100) : null, s2Pct: s2 ? Math.round(s2.score/s2.maxScore*100) : null, avgPct, grade: DB.calcGrade(avgPct, 100) };
+  });
+  const overallAvg = subjectData.length ? Math.round(subjectData.reduce((s, d) => s + d.avgPct, 0) / subjectData.length) : 0;
+  const overallGrade = DB.calcGrade(overallAvg, 100);
+  const att = DB.getAttendanceSummary(child.id);
+  const growth = DB.getGrowth(child.id);
+  const lastGrowth = growth[growth.length - 1];
+  const schoolMeta = data.meta;
+  const terms = ['Semester 1', 'Semester 2', 'Final Result'];
+
+  const content = `
+    ${renderChildSelector(child)}
+
+    <!-- Tab bar -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
+      ${terms.map(t => `<button class="btn btn-sm ${t==='Final Result'?'btn-warning':'btn-secondary'}" onclick="window._parentTermFilter='${t}';renderParentReports()">${t==='Final Result'?'<i class=\\"fas fa-trophy\\"></i> ':''} ${t}</button>`).join('')}
+    </div>
+
+    <!-- Controls -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      <div class="card-title" style="font-size:18px"><i class="fas fa-trophy" style="color:#f59e0b"></i> Final Result Card – ${child.name}</div>
+      <button class="btn btn-primary" onclick="printFinalResult('${child.id}')">
+        <i class="fas fa-file-pdf"></i> Export / Print PDF
+      </button>
+    </div>
+
+    <!-- School header -->
+    <div class="card" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <img src="${schoolMeta.schoolLogo || '/static/school-logo.png'}" style="width:80px;height:80px;border-radius:50%;border:3px solid rgba(255,255,255,0.3);background:#fff;object-fit:cover;flex-shrink:0"/>
+        <div style="flex:1">
+          <div style="font-size:22px;font-weight:900">${schoolMeta.schoolName}</div>
+          <div style="color:#c7d2fe;font-size:13px">${schoolMeta.schoolPhone || ''}</div>
+          <div style="font-size:16px;font-weight:700;margin-top:6px;color:#fbbf24;letter-spacing:0.5px">FINAL RESULT CARD – Academic Year 2024</div>
+        </div>
+      </div>
+      <div style="border-top:1px solid rgba(255,255,255,0.2);margin-top:16px;padding-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+        <div><div style="font-size:10px;color:#a5b4fc;text-transform:uppercase;letter-spacing:0.05em">Student</div><div style="font-weight:700">${child.name}</div></div>
+        <div><div style="font-size:10px;color:#a5b4fc;text-transform:uppercase;letter-spacing:0.05em">Roll No.</div><div style="font-weight:700">${child.rollNo}</div></div>
+        <div><div style="font-size:10px;color:#a5b4fc;text-transform:uppercase;letter-spacing:0.05em">Class</div><div style="font-weight:700">${cls ? cls.name : '-'}</div></div>
+        <div><div style="font-size:10px;color:#a5b4fc;text-transform:uppercase;letter-spacing:0.05em">Date of Birth</div><div style="font-weight:700">${formatDate(child.dob)}</div></div>
+      </div>
+    </div>
+
+    <!-- Overall performance -->
+    <div class="grid-3" style="margin-bottom:16px">
+      <div class="stat-card" style="display:flex;align-items:center;gap:14px">
+        ${progressRingHtml(overallAvg, overallAvg >= 80 ? '#10b981' : overallAvg >= 60 ? '#f59e0b' : '#ef4444', 68)}
+        <div>
+          <div style="font-size:13px;font-weight:700">Overall Score</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:3px">${subjectData.length} subjects</div>
+          <div style="font-size:11px;font-weight:600;color:${overallAvg >= 80 ? '#10b981' : overallAvg >= 60 ? '#f59e0b' : '#ef4444'};margin-top:4px">
+            ${overallAvg >= 90 ? 'Outstanding' : overallAvg >= 80 ? 'Excellent' : overallAvg >= 70 ? 'Good' : overallAvg >= 60 ? 'Average' : 'Needs Improvement'}
+          </div>
+        </div>
+      </div>
+      <div class="stat-card" style="text-align:center">
+        <div style="font-size:52px;font-weight:900;color:${overallAvg >= 80 ? '#10b981' : overallAvg >= 60 ? '#f59e0b' : '#ef4444'};line-height:1">${overallGrade}</div>
+        <div style="font-size:13px;color:#64748b;margin-top:6px">Final Grade</div>
+      </div>
+      <div class="stat-card" style="display:flex;flex-direction:column;gap:10px;justify-content:center">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;color:#64748b"><i class="fas fa-calendar-check" style="color:#10b981;margin-right:6px"></i>Attendance</span>
+          <span style="font-weight:700;color:${att.pct >= 90 ? '#10b981' : '#f59e0b'}">${att.pct}%</span>
+        </div>
+        ${lastGrowth ? `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;color:#64748b"><i class="fas fa-ruler-vertical" style="color:#6366f1;margin-right:6px"></i>Height</span>
+          <span style="font-weight:700">${lastGrowth.height}cm</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;color:#64748b"><i class="fas fa-weight" style="color:#f59e0b;margin-right:6px"></i>Weight</span>
+          <span style="font-weight:700">${lastGrowth.weight}kg</span>
+        </div>` : ''}
+      </div>
+    </div>
+
+    <!-- Subject table -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title" style="margin-bottom:16px"><i class="fas fa-table" style="color:#6366f1"></i> Subject-wise Performance</div>
+      ${subjectData.length ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Subject</th><th style="text-align:center">Semester 1</th><th style="text-align:center">Semester 2</th><th style="text-align:center">Final %</th><th>Grade</th><th>Bar</th></tr></thead>
+          <tbody>
+            ${subjectData.map(d => `<tr>
+              <td><strong>${d.subject}</strong></td>
+              <td style="text-align:center">${d.s1Pct !== null ? d.s1Pct + '%' : '<span class="text-muted">—</span>'}</td>
+              <td style="text-align:center">${d.s2Pct !== null ? d.s2Pct + '%' : '<span class="text-muted">—</span>'}</td>
+              <td style="text-align:center;font-weight:700;color:${d.avgPct >= 80 ? '#10b981' : d.avgPct >= 60 ? '#6366f1' : '#ef4444'}">${d.avgPct}%</td>
+              <td><span class="grade-badge ${gradeColor(d.grade)}">${d.grade}</span></td>
+              <td style="min-width:120px">${scoreBarHtml(d.avgPct, 100)}</td>
+            </tr>`).join('')}
+            <tr style="background:#f8fafc">
+              <td colspan="3"><strong>Overall Average</strong></td>
+              <td style="text-align:center;font-weight:900;color:${overallAvg >= 80 ? '#10b981' : '#f59e0b'}">${overallAvg}%</td>
+              <td><span class="grade-badge ${gradeColor(overallGrade)}">${overallGrade}</span></td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>` : `<div class="empty-state"><i class="fas fa-star"></i><h3>No grades recorded yet</h3></div>`}
+    </div>
+
+    <!-- Chart -->
+    ${subjectData.length >= 2 ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title" style="margin-bottom:16px"><i class="fas fa-chart-bar" style="color:#6366f1"></i> Semester Comparison Chart</div>
+      <div style="height:260px"><canvas id="final-result-chart"></canvas></div>
+    </div>` : ''}
+
+    <!-- Signatures -->
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;padding:8px 0">
+        <div style="text-align:center">
+          <div style="height:56px;border-bottom:2px solid #1e293b;margin-bottom:8px"></div>
+          <div style="font-size:13px;font-weight:700">Class Teacher</div>
+          <div style="font-size:12px;color:#64748b">${teacher ? teacher.name : ''}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="height:56px;border-bottom:2px solid #1e293b;margin-bottom:8px"></div>
+          <div style="font-size:13px;font-weight:700">Principal</div>
+          <div style="font-size:12px;color:#64748b">${schoolMeta.principalName || ''}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="height:56px;border-bottom:2px solid #1e293b;margin-bottom:8px;display:flex;align-items:flex-end;justify-content:center">
+            <div style="font-size:14px;font-weight:700;padding-bottom:8px">${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div>
+          </div>
+          <div style="font-size:13px;font-weight:700">Date of Issue</div>
+        </div>
+      </div>
+    </div>`;
+
+  renderLayout('parent-reports', content, 'Final Result', child.name);
+
+  if (subjectData.length >= 2) {
+    setTimeout(() => {
+      const ctx = document.getElementById('final-result-chart');
+      if (!ctx) return;
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: subjectData.map(d => d.subject),
+          datasets: [
+            { label: 'Semester 1', data: subjectData.map(d => d.s1Pct), backgroundColor: 'rgba(99,102,241,0.65)', borderColor: '#6366f1', borderWidth: 1 },
+            { label: 'Semester 2', data: subjectData.map(d => d.s2Pct), backgroundColor: 'rgba(16,185,129,0.65)', borderColor: '#10b981', borderWidth: 1 },
+            { label: 'Final Avg', data: subjectData.map(d => d.avgPct), backgroundColor: 'rgba(245,158,11,0.5)', borderColor: '#f59e0b', borderWidth: 2, type: 'line', tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: { y: { min: 0, max: 100, title: { display: true, text: 'Score (%)' } } },
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }, 100);
+  }
+}
+
+function printFinalResult(childId) {
+  const child = DB.getStudent(childId);
+  if (!child) return;
+  const data = DB.get();
+  const cls = DB.getClass(child.classId);
+  const teacher = cls ? DB.getClassTeacher(child.classId) : null;
+  const gradesS1 = DB.getGrades(child.id, 'Semester 1', '2024');
+  const gradesS2 = DB.getGrades(child.id, 'Semester 2', '2024');
+  const allSubjects = [...new Set([...gradesS1.map(g => g.subject), ...gradesS2.map(g => g.subject)])];
+  const subjectData = allSubjects.map(subj => {
+    const s1 = gradesS1.find(g => g.subject === subj);
+    const s2 = gradesS2.find(g => g.subject === subj);
+    const scores = [s1, s2].filter(Boolean);
+    const avgPct = scores.length ? Math.round(scores.reduce((sum, g) => sum + (g.score / g.maxScore * 100), 0) / scores.length) : 0;
+    return { subject: subj, s1Pct: s1 ? Math.round(s1.score/s1.maxScore*100) : null, s2Pct: s2 ? Math.round(s2.score/s2.maxScore*100) : null, avgPct, grade: DB.calcGrade(avgPct, 100) };
+  });
+  const overallAvg = subjectData.length ? Math.round(subjectData.reduce((s, d) => s + d.avgPct, 0) / subjectData.length) : 0;
+  const overallGrade = DB.calcGrade(overallAvg, 100);
+  const att = DB.getAttendanceSummary(child.id);
+  const schoolMeta = data.meta;
+
+  const gradeBg = { 'A+':'#d1fae5','A':'#d1fae5','A-':'#d1fae5','B+':'#dbeafe','B':'#dbeafe','B-':'#dbeafe','C+':'#fef3c7','C':'#fef3c7','C-':'#fef3c7','D':'#ffedd5','F':'#fee2e2' };
+  const gradeFg = { 'A+':'#065f46','A':'#065f46','A-':'#065f46','B+':'#1e40af','B':'#1e40af','B-':'#1e40af','C+':'#92400e','C':'#92400e','C-':'#92400e','D':'#9a3412','F':'#991b1b' };
+  const scoreColor = (pct) => pct >= 80 ? '#10b981' : pct >= 60 ? '#6366f1' : '#ef4444';
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/><title>Final Result – ${child.name}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;color:#1e293b;padding:24px;background:#fff}
+.header{display:flex;align-items:center;gap:20px;padding:20px 24px;background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border-radius:10px;margin-bottom:18px}
+.logo{width:80px;height:80px;border-radius:50%;border:3px solid rgba(255,255,255,0.35);object-fit:cover;background:#fff;flex-shrink:0}
+.school-name{font-size:22px;font-weight:900}
+.report-title{font-size:15px;color:#fbbf24;font-weight:700;margin-top:6px;letter-spacing:.5px}
+.info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:16px}
+.info-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
+.info-value{font-size:13px;font-weight:700;margin-top:3px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.s-card{border:1px solid #e2e8f0;border-radius:8px;padding:14px;text-align:center}
+table{width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:16px}
+th{background:#f1f5f9;padding:9px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;text-align:left;border-bottom:2px solid #e2e8f0}
+td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px}
+.tfoot td{background:#f8fafc;font-weight:700;border-top:2px solid #e2e8f0}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700}
+.bar-wrap{width:100%;background:#e2e8f0;border-radius:4px;height:7px}
+.bar-fill{height:7px;border-radius:4px}
+.sigs{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;padding:16px;border:1px solid #e2e8f0;border-radius:8px}
+.sig-line{height:52px;border-bottom:1.5px solid #1e293b;margin-bottom:6px}
+.sig-date{height:52px;border-bottom:1.5px solid #1e293b;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-weight:700;font-size:13px}
+.sig-label{font-size:12px;font-weight:700;text-align:center}
+.sig-name{font-size:11px;color:#64748b;text-align:center;margin-top:3px}
+@media print{body{padding:0}@page{margin:1cm}}
+</style></head><body>
+<div class="header">
+  <img src="${schoolMeta.schoolLogo || '/static/school-logo.png'}" class="logo" alt="Logo"/>
+  <div>
+    <div class="school-name">${schoolMeta.schoolName}</div>
+    <div style="color:#c7d2fe;font-size:12px;margin-top:3px">${schoolMeta.schoolPhone || ''}</div>
+    <div class="report-title">FINAL RESULT CARD – Academic Year 2024</div>
+  </div>
+</div>
+<div class="info-grid">
+  <div><div class="info-label">Student Name</div><div class="info-value">${child.name}</div></div>
+  <div><div class="info-label">Roll Number</div><div class="info-value">${child.rollNo}</div></div>
+  <div><div class="info-label">Class</div><div class="info-value">${cls ? cls.name : '-'}</div></div>
+  <div><div class="info-label">Date of Birth</div><div class="info-value">${new Date(child.dob).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div></div>
+</div>
+<div class="summary">
+  <div class="s-card"><div style="font-size:36px;font-weight:900;color:${scoreColor(overallAvg)}">${overallAvg}%</div><div style="color:#64748b;margin-top:4px">Overall Score</div><div style="font-size:11px;color:#94a3b8">${subjectData.length} subjects</div></div>
+  <div class="s-card"><div style="font-size:48px;font-weight:900;color:${gradeFg[overallGrade]||'#374151'}">${overallGrade}</div><div style="color:#64748b;margin-top:4px">Final Grade</div><div style="font-size:11px;color:#94a3b8">${overallAvg>=90?'Outstanding':overallAvg>=80?'Excellent':overallAvg>=70?'Good':overallAvg>=60?'Average':'Needs Improvement'}</div></div>
+  <div class="s-card"><div style="font-size:28px;font-weight:900;color:${att.pct>=90?'#10b981':'#f59e0b'}">${att.pct}%</div><div style="color:#64748b;margin-top:4px">Attendance Rate</div><div style="font-size:11px;color:#94a3b8">${att.present}P · ${att.absent}A · ${att.late}L</div></div>
+</div>
+<table>
+  <thead><tr><th>Subject</th><th>Semester 1</th><th>Semester 2</th><th>Final %</th><th>Grade</th><th style="width:130px">Performance</th></tr></thead>
+  <tbody>
+    ${subjectData.map(d => `<tr>
+      <td><strong>${d.subject}</strong></td>
+      <td style="text-align:center">${d.s1Pct!==null?d.s1Pct+'%':'—'}</td>
+      <td style="text-align:center">${d.s2Pct!==null?d.s2Pct+'%':'—'}</td>
+      <td style="text-align:center;font-weight:700;color:${scoreColor(d.avgPct)}">${d.avgPct}%</td>
+      <td><span class="badge" style="background:${gradeBg[d.grade]||'#f1f5f9'};color:${gradeFg[d.grade]||'#374151'}">${d.grade}</span></td>
+      <td><div class="bar-wrap"><div class="bar-fill" style="width:${d.avgPct}%;background:${scoreColor(d.avgPct)}"></div></div></td>
+    </tr>`).join('')}
+    <tr class="tfoot"><td colspan="3"><strong>Overall Average</strong></td><td style="text-align:center;font-weight:900;color:${scoreColor(overallAvg)}">${overallAvg}%</td><td><span class="badge" style="background:${gradeBg[overallGrade]};color:${gradeFg[overallGrade]}">${overallGrade}</span></td><td></td></tr>
+  </tbody>
+</table>
+<div class="sigs">
+  <div><div class="sig-line"></div><div class="sig-label">Class Teacher</div><div class="sig-name">${teacher ? teacher.name : ''}</div></div>
+  <div><div class="sig-line"></div><div class="sig-label">Principal</div><div class="sig-name">${schoolMeta.principalName || ''}</div></div>
+  <div><div class="sig-date">${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div><div class="sig-label">Date of Issue</div></div>
+</div>
+<script>window.onload=()=>{window.print();};<\/script>
+</body></html>`;
+
+  const win = window.open('', '_blank');
+  if (win) { win.document.write(html); win.document.close(); }
+  else showToast('Please allow popups to export PDF', 'warning');
+}
+
+// ---- Parent Events ----
+function renderParentEvents() {
+  currentParentTab = 'parent-events';
+  const child = getSelectedChild();
+  const classId = child ? child.classId : null;
+  const events = DB.getEvents(classId);
+  const today = new Date().toISOString().split('T')[0];
+  const upcoming = events.filter(e => e.date >= today);
+  const past = events.filter(e => e.date < today);
+
+  const typeColors = { sports:'#10b981', academic:'#6366f1', cultural:'#8b5cf6', holiday:'#ef4444', meeting:'#f59e0b' };
+  const typeIcons = { sports:'fa-running', academic:'fa-book', cultural:'fa-music', holiday:'fa-star', meeting:'fa-users' };
+
+  const evCard = (ev) => {
+    const color = typeColors[ev.type] || '#6366f1';
+    const icon = typeIcons[ev.type] || 'fa-calendar';
+    const evCls = ev.classId ? DB.getClass(ev.classId) : null;
+    const d = new Date(ev.date);
+    return `
+    <div style="border:2px solid ${color}30;border-radius:14px;padding:18px;background:#fff;display:flex;gap:14px">
+      <div style="text-align:center;background:${color}15;border-radius:12px;padding:12px 14px;min-width:56px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div style="font-size:22px;font-weight:900;color:${color};line-height:1">${d.getDate()}</div>
+        <div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600">${d.toLocaleDateString('en-US',{month:'short'})}</div>
+        <i class="fas ${icon}" style="color:${color};font-size:14px;margin-top:4px"></i>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">${ev.title}</div>
+        ${ev.description ? `<div style="font-size:13px;color:#64748b;margin-bottom:8px">${ev.description}</div>` : ''}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:#374151">
+          ${ev.time ? `<span><i class="fas fa-clock" style="color:#10b981;margin-right:4px"></i>${ev.time}</span>` : ''}
+          <span><i class="fas fa-map-marker-alt" style="color:#6366f1;margin-right:4px"></i>${evCls ? evCls.name : 'All School'}</span>
+          <span style="background:${color}20;color:${color};padding:2px 8px;border-radius:10px;font-weight:700;text-transform:capitalize">${ev.type}</span>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  const content = `
+    ${child ? renderChildSelector(child) : ''}
+    ${upcoming.length ? `
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title" style="margin-bottom:16px"><i class="fas fa-calendar-alt" style="color:#6366f1"></i> Upcoming Events</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
+        ${upcoming.map(evCard).join('')}
+      </div>
+    </div>` : `<div class="empty-state" style="padding:60px"><i class="fas fa-calendar-alt" style="font-size:48px;color:#c7d2fe"></i><h3>No upcoming events</h3><p>Events scheduled by your school will appear here</p></div>`}
+    ${past.length ? `
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;color:#94a3b8"><i class="fas fa-history"></i> Past Events</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;opacity:0.6">
+        ${past.map(evCard).join('')}
+      </div>
+    </div>` : ''}`;
+
+  renderLayout('parent-events', content, 'School Events');
+}
+
 // ---- Register parent routes ----
 registerRoute('parent-home', renderParentHome);
 registerRoute('parent-reports', renderParentReports);
@@ -907,5 +1268,6 @@ registerRoute('parent-activities', renderParentActivities);
 registerRoute('parent-syllabus', renderParentSyllabus);
 registerRoute('parent-leaves', renderParentLeaves);
 registerRoute('parent-announcements', renderParentAnnouncements);
+registerRoute('parent-events', renderParentEvents);
 registerRoute('parent-messages', renderParentMessages);
 registerRoute('parent-gallery', renderParentGallery);

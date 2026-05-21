@@ -127,6 +127,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       { id: 'syllabus', icon: 'fa-book-open', label: 'Syllabus' },
       { id: 'leaves', icon: 'fa-calendar-times', label: 'Leaves', badge: data.leaves.filter(l => l.status === 'pending').length || 0 },
       { id: 'announcements', icon: 'fa-bullhorn', label: 'Announcements' },
+      { id: 'events', icon: 'fa-calendar-alt', label: 'Events' },
       { id: 'messages', icon: 'fa-comment-dots', label: 'Messages' },
       { id: 'gallery', icon: 'fa-images', label: 'Gallery' },
     ];
@@ -164,6 +165,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
       { id: 'parent-syllabus', icon: 'fa-book-open', label: 'Syllabus' },
       { id: 'parent-leaves', icon: 'fa-calendar-times', label: 'Apply Leave', badge: pPendingLeaves },
       { id: 'parent-announcements', icon: 'fa-bullhorn', label: 'Announcements', badge: seenAnns.size },
+      { id: 'parent-events', icon: 'fa-calendar-alt', label: 'Events' },
       { id: 'parent-messages', icon: 'fa-comment-dots', label: 'Messages', badge: pUnreadMsgs },
       { id: 'parent-gallery', icon: 'fa-images', label: 'Gallery' },
     ];
