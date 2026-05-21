@@ -858,7 +858,8 @@ function markAllPresent() {
 
 // ---- Grades ----
 let gradesClassFilter = '';
-let gradesTerm = 'Term 1';
+let gradesTerm = 'Semester 1';
+let gradesStudentFilter = '';
 
 function renderGrades() {
   const user = Session.current();
@@ -866,18 +867,22 @@ function renderGrades() {
   const data = DB.get();
   const myClassId = isSubAdmin ? user.assignedClass : gradesClassFilter;
   const students = DB.getStudents(myClassId || null);
-  const terms = ['Term 1', 'Term 2', 'Term 3'];
+  const terms = ['Semester 1', 'Semester 2'];
 
   const content = `
     <div class="card">
       <div class="card-header">
         <div class="card-title"><i class="fas fa-star" style="color:#6366f1"></i> Grades Management</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          ${!isSubAdmin ? `<select class="form-control" style="width:150px" onchange="gradesClassFilter=this.value;renderGrades()">
+          ${!isSubAdmin ? `<select class="form-control" style="width:150px" onchange="gradesClassFilter=this.value;gradesStudentFilter='';renderGrades()">
             <option value="">All Classes</option>
             ${data.classes.map(c => `<option value="${c.id}" ${gradesClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
           </select>` : ''}
-          <select class="form-control" style="width:120px" onchange="gradesTerm=this.value;renderGrades()">
+          <select class="form-control" style="width:140px" onchange="gradesStudentFilter=this.value;renderGrades()">
+            <option value="">All Students</option>
+            ${students.map(s => `<option value="${s.id}" ${gradesStudentFilter===s.id?'selected':''}>${s.name}</option>`).join('')}
+          </select>
+          <select class="form-control" style="width:130px" onchange="gradesTerm=this.value;renderGrades()">
             ${terms.map(t => `<option ${gradesTerm===t?'selected':''}>${t}</option>`).join('')}
           </select>
           <button class="btn btn-primary" onclick="openBulkGradeModal()"><i class="fas fa-plus"></i> Add Grades</button>
@@ -890,8 +895,12 @@ function renderGrades() {
           </thead>
           <tbody>
             ${(() => {
-              const grades = data.grades.filter(g => students.some(s => s.id === g.studentId) && g.term === gradesTerm);
-              if (!grades.length) return `<tr><td colspan="7"><div class="empty-state"><i class="fas fa-star"></i><h3>No grades for ${gradesTerm}</h3></div></td></tr>`;
+              const grades = data.grades.filter(g =>
+                students.some(s => s.id === g.studentId) &&
+                g.term === gradesTerm &&
+                (!gradesStudentFilter || g.studentId === gradesStudentFilter)
+              );
+              if (!grades.length) return `<tr><td colspan="7"><div class="empty-state"><i class="fas fa-star"></i><h3>No grades${gradesStudentFilter ? ' for selected student' : ''} in ${gradesTerm}</h3></div></td></tr>`;
               return grades.map(g => {
                 const stu = DB.getStudent(g.studentId);
                 const cls = stu ? DB.getClass(stu.classId) : null;
@@ -951,7 +960,7 @@ function openAddGradeModal(studentId, classId) {
           <div class="form-group">
             <label class="form-label">Term</label>
             <select class="form-control" id="gr-term">
-              <option>Term 1</option><option>Term 2</option><option>Term 3</option>
+              <option>Semester 1</option><option>Semester 2</option>
             </select>
           </div>
           <div class="form-group">
@@ -1078,7 +1087,7 @@ function openBulkGradeModal() {
           </div>
           <div class="form-group">
             <label class="form-label">Term</label>
-            <select class="form-control" id="bulk-term"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select>
+            <select class="form-control" id="bulk-term"><option>Semester 1</option><option>Semester 2</option></select>
           </div>
         </div>
         <div class="table-wrap" style="margin-top:16px">
@@ -2411,6 +2420,158 @@ function deleteGalleryPhoto(id) {
   });
 }
 
+// ---- Events ----
+const _evTypeStyles = {
+  sports:   { bg: '#d1fae5', color: '#065f46', icon: 'fa-running' },
+  academic: { bg: '#ede9fe', color: '#5b21b6', icon: 'fa-book' },
+  cultural: { bg: '#fce7f3', color: '#9d174d', icon: 'fa-music' },
+  holiday:  { bg: '#fee2e2', color: '#991b1b', icon: 'fa-star' },
+  meeting:  { bg: '#fef3c7', color: '#92400e', icon: 'fa-users' },
+};
+
+function renderEvents() {
+  const user = Session.current();
+  const data = DB.get();
+  const events = DB.getEvents();
+  const today = new Date().toISOString().split('T')[0];
+  const upcoming = events.filter(e => e.date >= today);
+  const past = events.filter(e => e.date < today);
+
+  const eventCard = (ev) => {
+    const tc = _evTypeStyles[ev.type] || _evTypeStyles.academic;
+    const cls = ev.classId ? DB.getClass(ev.classId) : null;
+    const creator = DB.getUser(ev.createdBy);
+    const canDel = user.role === 'superadmin' || ev.createdBy === user.id;
+    return `
+    <div style="border:2px solid #e2e8f0;border-radius:14px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:44px;height:44px;border-radius:12px;background:${tc.bg};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            <i class="fas ${tc.icon}" style="color:${tc.color};font-size:18px"></i>
+          </div>
+          <div>
+            <div style="font-size:15px;font-weight:700">${ev.title}</div>
+            <div style="font-size:12px;color:#64748b">${cls ? cls.name : 'All School'}</div>
+          </div>
+        </div>
+        ${canDel ? `<button class="btn btn-xs btn-danger" onclick="deleteEventById('${ev.id}')"><i class="fas fa-trash"></i></button>` : ''}
+      </div>
+      ${ev.description ? `<div style="font-size:13px;color:#64748b">${ev.description}</div>` : ''}
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="background:${tc.bg};color:${tc.color};padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;text-transform:capitalize">${ev.type}</span>
+        <span style="font-size:13px;color:#374151"><i class="fas fa-calendar" style="color:#6366f1;margin-right:4px"></i>${formatDate(ev.date)}</span>
+        ${ev.time ? `<span style="font-size:13px;color:#374151"><i class="fas fa-clock" style="color:#10b981;margin-right:4px"></i>${ev.time}</span>` : ''}
+        ${creator ? `<span style="font-size:11px;color:#94a3b8">by ${creator.name}</span>` : ''}
+      </div>
+    </div>`;
+  };
+
+  const content = `
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar-alt" style="color:#6366f1"></i> Upcoming Events</div>
+        <button class="btn btn-primary" onclick="openAddEventModal()"><i class="fas fa-plus"></i> Add Event</button>
+      </div>
+      ${upcoming.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">${upcoming.map(eventCard).join('')}</div>`
+        : `<div class="empty-state"><i class="fas fa-calendar-alt"></i><h3>No upcoming events</h3><p>Schedule events for students and parents</p></div>`}
+    </div>
+    ${past.length ? `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title" style="color:#94a3b8"><i class="fas fa-history"></i> Past Events</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;opacity:0.6">
+        ${past.map(eventCard).join('')}
+      </div>
+    </div>` : ''}`;
+
+  renderLayout('events', content, 'School Events');
+}
+
+function openAddEventModal() {
+  const data = DB.get();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title"><i class="fas fa-calendar-plus" style="color:#6366f1;margin-right:8px"></i>Add Event</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Event Title *</label>
+          <input class="form-control" id="ev-title" placeholder="e.g., Annual Sports Day"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" id="ev-desc" rows="2" placeholder="Brief description of the event"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input class="form-control" id="ev-date" type="date"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Time</label>
+            <input class="form-control" id="ev-time" placeholder="e.g., 9:00 AM"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Event Type</label>
+            <select class="form-control" id="ev-type">
+              <option value="academic">Academic</option>
+              <option value="sports">Sports</option>
+              <option value="cultural">Cultural</option>
+              <option value="meeting">Meeting</option>
+              <option value="holiday">Holiday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Class (leave blank for All School)</label>
+            <select class="form-control" id="ev-class">
+              <option value="">All School</option>
+              ${data.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEvent()"><i class="fas fa-save"></i> Add Event</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.getElementById('ev-date').value = new Date().toISOString().split('T')[0];
+}
+
+function saveEvent() {
+  const title = document.getElementById('ev-title').value.trim();
+  const date = document.getElementById('ev-date').value;
+  if (!title || !date) { showToast('Title and date are required', 'error'); return; }
+  const user = Session.current();
+  DB.addEvent({
+    id: DB.genId('ev'), title,
+    description: document.getElementById('ev-desc').value.trim(),
+    date, time: document.getElementById('ev-time').value.trim(),
+    classId: document.getElementById('ev-class').value || null,
+    type: document.getElementById('ev-type').value,
+    createdBy: user.id, createdAt: new Date().toISOString()
+  });
+  DB.log(user.id, 'ADD_EVENT', `Added event: ${title}`);
+  document.querySelector('.modal-overlay').remove();
+  showToast('Event added!', 'success');
+  renderEvents();
+}
+
+function deleteEventById(id) {
+  confirmDialog('Delete this event?', () => {
+    DB.deleteEvent(id);
+    DB.log(Session.current().id, 'DELETE_EVENT', 'Deleted event');
+    showToast('Event deleted', 'warning');
+    renderEvents();
+  });
+}
+
 // ---- Register all admin routes ----
 registerRoute('dashboard', renderDashboard);
 registerRoute('students', renderStudents);
@@ -2424,3 +2585,4 @@ registerRoute('leaves', renderLeaves);
 registerRoute('announcements', renderAnnouncements);
 registerRoute('messages', renderMessages);
 registerRoute('gallery', renderGallery);
+registerRoute('events', renderEvents);

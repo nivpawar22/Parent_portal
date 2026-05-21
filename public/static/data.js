@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/school-logo.png' },
+    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/school-logo.png', principalName: 'Dr. Sarah Mitchell' },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
@@ -67,18 +67,18 @@ const DB = (() => {
       { id: 's5', name: 'Olivia Brown', rollNo: 'G4C-001', classId: 'cls3', dob: '2014-09-05', gender: 'Female', parentId: 'p3', photo: null, address: '789 Pine Rd', bloodGroup: 'A-', deleted: false, joinDate: '2024-01-15' },
     ],
     grades: [
-      { id: 'g1', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 92, maxScore: 100, grade: 'A', teacherComment: 'Excellent problem solver', date: '2024-03-15' },
-      { id: 'g2', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English', score: 88, maxScore: 100, grade: 'B+', teacherComment: 'Great reader, improve writing', date: '2024-03-15' },
-      { id: 'g3', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Science', score: 95, maxScore: 100, grade: 'A+', teacherComment: 'Outstanding curiosity', date: '2024-03-15' },
-      { id: 'g4', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Social Studies', score: 78, maxScore: 100, grade: 'B', teacherComment: 'Good participation', date: '2024-03-15' },
-      { id: 'g5', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Art', score: 85, maxScore: 100, grade: 'B+', teacherComment: 'Creative talent', date: '2024-03-15' },
-      { id: 'g6', studentId: 's1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Physical Education', score: 90, maxScore: 100, grade: 'A', teacherComment: 'Active and sporty', date: '2024-03-15' },
-      { id: 'g7', studentId: 's2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 75, maxScore: 100, grade: 'B', teacherComment: 'Needs practice on fractions', date: '2024-03-15' },
-      { id: 'g8', studentId: 's2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English', score: 80, maxScore: 100, grade: 'B+', teacherComment: 'Good storytelling skills', date: '2024-03-15' },
-      { id: 'g9', studentId: 's3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 98, maxScore: 100, grade: 'A+', teacherComment: 'Top of the class!', date: '2024-03-15' },
-      { id: 'g10', studentId: 's3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Science', score: 94, maxScore: 100, grade: 'A', teacherComment: 'Very analytical', date: '2024-03-15' },
-      { id: 'g11', studentId: 's4', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics', score: 70, maxScore: 100, grade: 'B-', teacherComment: 'Shows improvement', date: '2024-03-15' },
-      { id: 'g12', studentId: 's5', classId: 'cls3', term: 'Term 1', year: '2024', subject: 'Art', score: 96, maxScore: 100, grade: 'A+', teacherComment: 'Exceptional artistic talent', date: '2024-03-15' },
+      { id: 'g1', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Mathematics', score: 92, maxScore: 100, grade: 'A', teacherComment: 'Excellent problem solver', date: '2024-03-15' },
+      { id: 'g2', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'English', score: 88, maxScore: 100, grade: 'B+', teacherComment: 'Great reader, improve writing', date: '2024-03-15' },
+      { id: 'g3', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Science', score: 95, maxScore: 100, grade: 'A+', teacherComment: 'Outstanding curiosity', date: '2024-03-15' },
+      { id: 'g4', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Social Studies', score: 78, maxScore: 100, grade: 'B', teacherComment: 'Good participation', date: '2024-03-15' },
+      { id: 'g5', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Art', score: 85, maxScore: 100, grade: 'B+', teacherComment: 'Creative talent', date: '2024-03-15' },
+      { id: 'g6', studentId: 's1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Physical Education', score: 90, maxScore: 100, grade: 'A', teacherComment: 'Active and sporty', date: '2024-03-15' },
+      { id: 'g7', studentId: 's2', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Mathematics', score: 75, maxScore: 100, grade: 'B', teacherComment: 'Needs practice on fractions', date: '2024-03-15' },
+      { id: 'g8', studentId: 's2', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'English', score: 80, maxScore: 100, grade: 'B+', teacherComment: 'Good storytelling skills', date: '2024-03-15' },
+      { id: 'g9', studentId: 's3', classId: 'cls2', term: 'Semester 1', year: '2024', subject: 'Mathematics', score: 98, maxScore: 100, grade: 'A+', teacherComment: 'Top of the class!', date: '2024-03-15' },
+      { id: 'g10', studentId: 's3', classId: 'cls2', term: 'Semester 1', year: '2024', subject: 'Science', score: 94, maxScore: 100, grade: 'A', teacherComment: 'Very analytical', date: '2024-03-15' },
+      { id: 'g11', studentId: 's4', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Mathematics', score: 70, maxScore: 100, grade: 'B-', teacherComment: 'Shows improvement', date: '2024-03-15' },
+      { id: 'g12', studentId: 's5', classId: 'cls3', term: 'Semester 1', year: '2024', subject: 'Art', score: 96, maxScore: 100, grade: 'A+', teacherComment: 'Exceptional artistic talent', date: '2024-03-15' },
     ],
     attendance: [
       { id: 'a1', studentId: 's1', classId: 'cls1', date: '2024-04-01', status: 'present', markedBy: 'u2' },
@@ -108,7 +108,7 @@ const DB = (() => {
     ],
     syllabus: [
       {
-        id: 'syl1', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'Mathematics',
+        id: 'syl1', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'Mathematics',
         topics: [
           { id: 't1', title: 'Fractions & Decimals', weeks: '1-3', status: 'completed', description: 'Understanding fractions, decimals and their operations' },
           { id: 't2', title: 'Geometry Basics', weeks: '4-6', status: 'completed', description: 'Shapes, angles, perimeter and area' },
@@ -117,7 +117,7 @@ const DB = (() => {
         ]
       },
       {
-        id: 'syl2', classId: 'cls1', term: 'Term 1', year: '2024', subject: 'English',
+        id: 'syl2', classId: 'cls1', term: 'Semester 1', year: '2024', subject: 'English',
         topics: [
           { id: 't5', title: 'Reading Comprehension', weeks: '1-4', status: 'completed', description: 'Passages, inference and vocabulary' },
           { id: 't6', title: 'Creative Writing', weeks: '5-8', status: 'in_progress', description: 'Story writing, descriptive writing and poetry' },
@@ -125,7 +125,7 @@ const DB = (() => {
         ]
       },
       {
-        id: 'syl3', classId: 'cls2', term: 'Term 1', year: '2024', subject: 'Mathematics',
+        id: 'syl3', classId: 'cls2', term: 'Semester 1', year: '2024', subject: 'Mathematics',
         topics: [
           { id: 't8', title: 'Ratios & Proportions', weeks: '1-3', status: 'completed', description: 'Ratios, rates and proportional reasoning' },
           { id: 't9', title: 'Linear Equations', weeks: '4-7', status: 'completed', description: 'Solving one and two-variable equations' },
@@ -146,6 +146,12 @@ const DB = (() => {
     messages: [
       { id: 'm1', from: 'p1', to: 'u2', studentId: 's1', text: 'Hello Mr. Carter, Emma was feeling unwell today. Will she miss the test tomorrow?', time: '2024-04-08 10:30', read: true, type: 'inapp' },
       { id: 'm2', from: 'u2', to: 'p1', studentId: 's1', text: 'Dear Mr. Johnson, no worries. Emma can take the makeup test on Friday. Please ensure she rests well.', time: '2024-04-08 11:15', read: true, type: 'inapp' },
+    ],
+    events: [
+      { id: 'ev1', title: 'Annual Sports Day', description: 'All students participate in sports activities and friendly competitions', date: '2024-05-10', time: '9:00 AM', classId: null, type: 'sports', createdBy: 'u1', createdAt: '2024-04-20T10:00:00' },
+      { id: 'ev2', title: 'Parent-Teacher Meeting', description: 'Discuss student progress and address parent queries', date: '2024-05-20', time: '9:00 AM', classId: null, type: 'meeting', createdBy: 'u1', createdAt: '2024-04-22T10:00:00' },
+      { id: 'ev3', title: 'Mathematics Olympiad', description: 'Annual math competition – Grade 5-A students only', date: '2024-05-15', time: '10:00 AM', classId: 'cls1', type: 'academic', createdBy: 'u2', createdAt: '2024-04-25T10:00:00' },
+      { id: 'ev4', title: 'Cultural Festival', description: 'Annual cultural event with performances and exhibitions by students', date: '2024-06-01', time: '3:00 PM', classId: null, type: 'cultural', createdBy: 'u1', createdAt: '2024-04-28T10:00:00' },
     ],
     activityLog: [],
     gallery: [
@@ -322,6 +328,26 @@ const DB = (() => {
     commit();
   }
 
+  // ---- Events ----
+  function getEvents(classId = null) {
+    const events = _data.events || [];
+    return events
+      .filter(e => !classId || !e.classId || e.classId === classId)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function addEvent(event) {
+    if (!_data.events) _data.events = [];
+    _data.events.push(event);
+    commit();
+  }
+
+  function deleteEvent(id) {
+    if (!_data.events) return;
+    _data.events = _data.events.filter(e => e.id !== id);
+    commit();
+  }
+
   // ---- Activity log ----
   function log(userId, action, details) {
     _data.activityLog.unshift({ id: genId('log'), userId, action, details, time: new Date().toISOString() });
@@ -371,6 +397,7 @@ const DB = (() => {
     getSyllabus,
     getAnnouncements,
     getGallery, addGalleryItem, deleteGalleryItem,
+    getEvents, addEvent, deleteEvent,
     calcGrade, calcBMI,
     defaults
   };
