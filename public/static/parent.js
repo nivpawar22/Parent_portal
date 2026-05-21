@@ -50,6 +50,14 @@ function getGreeting() {
   return 'Good Evening';
 }
 
+// Academic year: Jul–Dec → "YYYY–YYYY+1", Jan–Jun → "YYYY-1–YYYY"
+function getAcademicYear() {
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
+  return month >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+}
+
 // ---- Home ----
 function renderParentHome() {
   currentParentTab = 'parent-home';
@@ -977,7 +985,7 @@ function renderParentFinalResult(child) {
         <div style="flex:1">
           <div style="font-size:22px;font-weight:900">${schoolMeta.schoolName}</div>
           <div style="color:#c7d2fe;font-size:13px">${schoolMeta.schoolPhone || ''}</div>
-          <div style="font-size:16px;font-weight:700;margin-top:6px;color:#fbbf24;letter-spacing:0.5px">FINAL RESULT CARD – Academic Year 2024</div>
+          <div style="font-size:16px;font-weight:700;margin-top:6px;color:#fbbf24;letter-spacing:0.5px">FINAL RESULT CARD – Academic Year ${getAcademicYear()}</div>
         </div>
       </div>
       <div style="border-top:1px solid rgba(255,255,255,0.2);margin-top:16px;padding-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
@@ -1161,7 +1169,7 @@ td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px}
   <div>
     <div class="school-name">${schoolMeta.schoolName}</div>
     <div style="color:#c7d2fe;font-size:12px;margin-top:3px">${schoolMeta.schoolPhone || ''}</div>
-    <div class="report-title">FINAL RESULT CARD – Academic Year 2024</div>
+    <div class="report-title">FINAL RESULT CARD – Academic Year ${getAcademicYear()}</div>
   </div>
 </div>
 <div class="info-grid">
