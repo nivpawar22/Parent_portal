@@ -2,6 +2,34 @@
 // EduTrack - App Router & Shared UI Helpers
 // ============================================================
 
+// ---- PWA Install prompt ----
+let _pwaPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _pwaPrompt = e;
+  const btn = document.getElementById('pwa-install-btn');
+  if (btn) btn.style.display = 'inline-flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  _pwaPrompt = null;
+  const btn = document.getElementById('pwa-install-btn');
+  if (btn) btn.style.display = 'none';
+  showToast('App installed! Find it on your home screen.', 'success', 5000);
+});
+
+function installPWA() {
+  if (!_pwaPrompt) return;
+  _pwaPrompt.prompt();
+  _pwaPrompt.userChoice.then((result) => {
+    if (result.outcome === 'accepted') showToast('Installing...', 'success');
+    _pwaPrompt = null;
+    const btn = document.getElementById('pwa-install-btn');
+    if (btn) btn.style.display = 'none';
+  });
+}
+
 // ---- Toast ----
 function showToast(msg, type = 'default', duration = 3500) {
   const existing = document.querySelector('.toast');
@@ -241,6 +269,9 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           ${isImp ? `<span class="badge badge-yellow"><i class="fas fa-user-secret mr-1"></i> Impersonating</span>` : ''}
+          <button id="pwa-install-btn" onclick="installPWA()" class="btn btn-primary btn-sm" style="display:none;gap:6px" title="Install app on your device">
+            <i class="fas fa-download"></i><span class="topbar-username">Install App</span>
+          </button>
           <div class="topbar-school-info" style="display:flex;align-items:center;gap:8px">
             <img src="${data.meta.schoolLogo || '/static/school-logo.png'}" alt="Logo" style="width:30px;height:30px;border-radius:50%;border:1px solid #e2e8f0;background:#f8fafc;object-fit:cover;"/>
             <span style="font-size:13px;color:#64748b;font-weight:600">${data.meta.schoolName}</span>
