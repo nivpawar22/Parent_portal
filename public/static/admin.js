@@ -2586,3 +2586,64 @@ registerRoute('announcements', renderAnnouncements);
 registerRoute('messages', renderMessages);
 registerRoute('gallery', renderGallery);
 registerRoute('events', renderEvents);
+registerRoute('school-settings', renderSchoolSettings);
+
+// ---- School Settings ----
+function renderSchoolSettings() {
+  const meta = DB.getMeta();
+  const content = `
+    <div class="card" style="max-width:680px;margin:0 auto">
+      <div class="card-title" style="margin-bottom:24px"><i class="fas fa-school" style="color:#6366f1"></i> School Settings</div>
+
+      <div class="form-row" style="margin-bottom:16px">
+        <div class="form-group">
+          <label>School Name</label>
+          <input id="ss-name" value="${meta.schoolName || ''}" placeholder="School Name"/>
+        </div>
+        <div class="form-group">
+          <label>Principal Name</label>
+          <input id="ss-principal" value="${meta.principalName || ''}" placeholder="Principal Name"/>
+        </div>
+      </div>
+
+      <div class="form-row" style="margin-bottom:16px">
+        <div class="form-group">
+          <label>Phone / Contact</label>
+          <input id="ss-phone" value="${meta.schoolPhone || ''}" placeholder="+91-XXXX-XXXXXX"/>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input id="ss-email" value="${meta.schoolEmail || ''}" placeholder="info@school.edu" type="email"/>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:16px">
+        <label>School Address</label>
+        <input id="ss-address" value="${meta.schoolAddress || ''}" placeholder="Street, City, State, PIN"/>
+      </div>
+
+      <div class="form-group" style="margin-bottom:24px">
+        <label>Academic Year <span style="font-size:12px;color:#94a3b8">(leave blank for auto-computed)</span></label>
+        <input id="ss-year" value="${meta.academicYear || ''}" placeholder="e.g. 2025-2026"/>
+        <div style="font-size:12px;color:#94a3b8;margin-top:6px"><i class="fas fa-info-circle"></i> Auto-compute: July–Dec = current year start, Jan–June = previous year start</div>
+      </div>
+
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-primary" onclick="saveSchoolSettings()"><i class="fas fa-save"></i> Save Settings</button>
+        <button class="btn btn-secondary" onclick="navigate('dashboard')">Cancel</button>
+      </div>
+    </div>`;
+  renderLayout('school-settings', content, 'School Settings', 'Configure school details');
+}
+
+function saveSchoolSettings() {
+  const name = document.getElementById('ss-name').value.trim();
+  const principal = document.getElementById('ss-principal').value.trim();
+  const phone = document.getElementById('ss-phone').value.trim();
+  const email = document.getElementById('ss-email').value.trim();
+  const address = document.getElementById('ss-address').value.trim();
+  const year = document.getElementById('ss-year').value.trim();
+  if (!name) { showToast('School name is required', 'error'); return; }
+  DB.updateMeta({ schoolName: name, principalName: principal, schoolPhone: phone, schoolEmail: email, schoolAddress: address, academicYear: year });
+  showToast('School settings saved!', 'success');
+}

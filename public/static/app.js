@@ -164,6 +164,7 @@ function renderLayout(activeTab, contentHtml, pageTitle = '', breadcrumb = '') {
     if (user.role === 'superadmin' && !isImp) {
       navItems.push({ id: 'management', icon: 'fa-cogs', label: 'Management', divider: true });
       navItems.push({ id: 'my-profile', icon: 'fa-user-circle', label: 'My Profile' });
+      navItems.push({ id: 'school-settings', icon: 'fa-school', label: 'School Settings' });
     }
 
     // Filter based on subadmin permissions

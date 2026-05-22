@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolLogo: '/static/school-logo.png', principalName: 'Dr. Sarah Mitchell' },
+    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolEmail: 'info@superkidsindia.edu', schoolAddress: '123 Education Lane, Mumbai, Maharashtra 400001', schoolLogo: '/static/school-logo.png', principalName: 'Dr. Sarah Mitchell', academicYear: '' },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
@@ -385,6 +385,13 @@ const DB = (() => {
     return { present, absent, late, total, pct: total ? Math.round((present / total) * 100) : 0 };
   }
 
+  function getMeta() { return { ...defaults.meta, ...get().meta }; }
+  function updateMeta(fields) {
+    const d = get();
+    d.meta = { ...getMeta(), ...fields };
+    commit(d);
+  }
+
   return {
     get, commit, reset, genId, log,
     findUser, getUser, getSubAdmins, getParents,
@@ -399,6 +406,7 @@ const DB = (() => {
     getGallery, addGalleryItem, deleteGalleryItem,
     getEvents, addEvent, deleteEvent,
     calcGrade, calcBMI,
+    getMeta, updateMeta,
     defaults
   };
 })();

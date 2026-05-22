@@ -959,7 +959,7 @@ function renderParentFinalResult(child) {
   const att = DB.getAttendanceSummary(child.id);
   const growth = DB.getGrowth(child.id);
   const lastGrowth = growth[growth.length - 1];
-  const schoolMeta = data.meta;
+  const schoolMeta = DB.getMeta();
   const terms = ['Semester 1', 'Semester 2', 'Final Result'];
 
   const content = `
@@ -984,8 +984,12 @@ function renderParentFinalResult(child) {
         <img src="${schoolMeta.schoolLogo || '/static/school-logo.png'}" style="width:80px;height:80px;border-radius:50%;border:3px solid rgba(255,255,255,0.3);background:#fff;object-fit:cover;flex-shrink:0"/>
         <div style="flex:1">
           <div style="font-size:22px;font-weight:900">${schoolMeta.schoolName}</div>
-          <div style="color:#c7d2fe;font-size:13px">${schoolMeta.schoolPhone || ''}</div>
-          <div style="font-size:16px;font-weight:700;margin-top:6px;color:#fbbf24;letter-spacing:0.5px">FINAL RESULT CARD – Academic Year ${getAcademicYear()}</div>
+          <div style="color:#c7d2fe;font-size:12px;margin-top:2px;display:flex;flex-wrap:wrap;gap:12px">
+            ${schoolMeta.schoolPhone ? `<span><i class="fas fa-phone" style="margin-right:4px"></i>${schoolMeta.schoolPhone}</span>` : ''}
+            ${schoolMeta.schoolEmail ? `<span><i class="fas fa-envelope" style="margin-right:4px"></i>${schoolMeta.schoolEmail}</span>` : ''}
+          </div>
+          ${schoolMeta.schoolAddress ? `<div style="color:#a5b4fc;font-size:11px;margin-top:3px"><i class="fas fa-map-marker-alt" style="margin-right:4px"></i>${schoolMeta.schoolAddress}</div>` : ''}
+          <div style="font-size:15px;font-weight:700;margin-top:8px;color:#fbbf24;letter-spacing:0.5px">FINAL RESULT CARD – Academic Year ${schoolMeta.academicYear || getAcademicYear()}</div>
         </div>
       </div>
       <div style="border-top:1px solid rgba(255,255,255,0.2);margin-top:16px;padding-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
@@ -1130,9 +1134,10 @@ function printFinalResult(childId) {
   const overallAvg = subjectData.length ? Math.round(subjectData.reduce((s, d) => s + d.avgPct, 0) / subjectData.length) : 0;
   const overallGrade = DB.calcGrade(overallAvg, 100);
   const att = DB.getAttendanceSummary(child.id);
-  const schoolMeta = data.meta;
+  const schoolMeta = DB.getMeta();
+  const academicYear = schoolMeta.academicYear || getAcademicYear();
 
-  const gradeBg = { 'A+':'#d1fae5','A':'#d1fae5','A-':'#d1fae5','B+':'#dbeafe','B':'#dbeafe','B-':'#dbeafe','C+':'#fef3c7','C':'#fef3c7','C-':'#fef3c7','D':'#ffedd5','F':'#fee2e2' };
+  const gradeBg ={ 'A+':'#d1fae5','A':'#d1fae5','A-':'#d1fae5','B+':'#dbeafe','B':'#dbeafe','B-':'#dbeafe','C+':'#fef3c7','C':'#fef3c7','C-':'#fef3c7','D':'#ffedd5','F':'#fee2e2' };
   const gradeFg = { 'A+':'#065f46','A':'#065f46','A-':'#065f46','B+':'#1e40af','B':'#1e40af','B-':'#1e40af','C+':'#92400e','C':'#92400e','C-':'#92400e','D':'#9a3412','F':'#991b1b' };
   const scoreColor = (pct) => pct >= 80 ? '#10b981' : pct >= 60 ? '#6366f1' : '#ef4444';
 
@@ -1166,10 +1171,14 @@ td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px}
 </style></head><body>
 <div class="header">
   <img src="${schoolMeta.schoolLogo || '/static/school-logo.png'}" class="logo" alt="Logo"/>
-  <div>
+  <div style="flex:1">
     <div class="school-name">${schoolMeta.schoolName}</div>
-    <div style="color:#c7d2fe;font-size:12px;margin-top:3px">${schoolMeta.schoolPhone || ''}</div>
-    <div class="report-title">FINAL RESULT CARD – Academic Year ${getAcademicYear()}</div>
+    <div style="color:#c7d2fe;font-size:12px;margin-top:4px;display:flex;gap:16px;flex-wrap:wrap">
+      ${schoolMeta.schoolPhone ? `<span>&#128222; ${schoolMeta.schoolPhone}</span>` : ''}
+      ${schoolMeta.schoolEmail ? `<span>&#9993; ${schoolMeta.schoolEmail}</span>` : ''}
+    </div>
+    ${schoolMeta.schoolAddress ? `<div style="color:#a5b4fc;font-size:11px;margin-top:3px">&#128205; ${schoolMeta.schoolAddress}</div>` : ''}
+    <div class="report-title">FINAL RESULT CARD – Academic Year ${academicYear}</div>
   </div>
 </div>
 <div class="info-grid">
@@ -1197,6 +1206,7 @@ td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px}
     <tr class="tfoot"><td colspan="3"><strong>Overall Average</strong></td><td style="text-align:center;font-weight:900;color:${scoreColor(overallAvg)}">${overallAvg}%</td><td><span class="badge" style="background:${gradeBg[overallGrade]};color:${gradeFg[overallGrade]}">${overallGrade}</span></td><td></td></tr>
   </tbody>
 </table>
+<!--CHART_PLACEHOLDER-->
 <div class="sigs">
   <div><div class="sig-line"></div><div class="sig-label">Class Teacher</div><div class="sig-name">${teacher ? teacher.name : ''}</div></div>
   <div><div class="sig-line"></div><div class="sig-label">Principal</div><div class="sig-name">${schoolMeta.principalName || ''}</div></div>
@@ -1205,8 +1215,19 @@ td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px}
 <script>window.onload=()=>{window.print();};<\/script>
 </body></html>`;
 
+  // Capture chart image from live canvas if available
+  const chartCanvas = document.getElementById('final-result-chart');
+  const chartImg = chartCanvas ? chartCanvas.toDataURL('image/png') : null;
+  const chartSection = chartImg
+    ? `<div style="margin-bottom:16px;border:1px solid #e2e8f0;border-radius:8px;padding:16px">
+         <div style="font-size:13px;font-weight:700;color:#1e293b;margin-bottom:12px;text-transform:uppercase;letter-spacing:.04em">Semester Comparison Chart</div>
+         <img src="${chartImg}" style="width:100%;border-radius:6px"/>
+       </div>`
+    : '';
+  const finalHtml = html.replace('<!--CHART_PLACEHOLDER-->', chartSection);
+
   const win = window.open('', '_blank');
-  if (win) { win.document.write(html); win.document.close(); }
+  if (win) { win.document.write(finalHtml); win.document.close(); }
   else showToast('Please allow popups to export PDF', 'warning');
 }
 
