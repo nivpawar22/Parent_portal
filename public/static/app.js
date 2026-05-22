@@ -339,70 +339,78 @@ function navigate(tab) {
 function renderLogin() {
   document.getElementById('app').innerHTML = `
     <div class="login-bg">
-      <!-- Floating orbs for depth -->
-      <div class="login-orb" style="width:320px;height:320px;background:radial-gradient(circle,rgba(139,92,246,0.25) 0%,transparent 70%);top:10%;right:10%;animation-delay:-3s"></div>
-      <div class="login-orb" style="width:200px;height:200px;background:radial-gradient(circle,rgba(59,130,246,0.2) 0%,transparent 70%);bottom:20%;left:15%;animation-delay:-6s"></div>
-      <div class="login-orb" style="width:150px;height:150px;background:radial-gradient(circle,rgba(236,72,153,0.2) 0%,transparent 70%);top:50%;left:5%;animation-delay:-1s"></div>
+      <div class="login-orb" style="width:360px;height:360px;background:radial-gradient(circle,rgba(139,92,246,0.2) 0%,transparent 70%);top:5%;right:5%;animation-delay:-3s"></div>
+      <div class="login-orb" style="width:220px;height:220px;background:radial-gradient(circle,rgba(59,130,246,0.18) 0%,transparent 70%);bottom:15%;left:10%;animation-delay:-6s"></div>
+      <div class="login-orb" style="width:160px;height:160px;background:radial-gradient(circle,rgba(236,72,153,0.15) 0%,transparent 70%);top:45%;left:3%;animation-delay:-1s"></div>
 
       <div class="login-card">
+
         <!-- Logo & Branding -->
-        <div style="text-align:center;margin-bottom:32px">
-          <div style="position:relative;display:inline-block;margin-bottom:16px">
-            <img src="/static/school-logo.png" alt="SuperKids India Preschool Logo"
-              style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.25);box-shadow:0 8px 32px rgba(0,0,0,0.4);display:block;margin:0 auto;background:#fff"/>
-            <div style="position:absolute;bottom:2px;right:2px;width:22px;height:22px;background:#10b981;border-radius:50%;border:2px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center">
-              <i class="fas fa-check" style="font-size:8px;color:#fff"></i>
+        <div style="text-align:center;margin-bottom:36px">
+          <div style="position:relative;display:inline-block;margin-bottom:18px">
+            <img src="/static/school-logo.png" alt="SuperKids Logo"
+              style="width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.2);box-shadow:0 8px 32px rgba(0,0,0,0.5);display:block;margin:0 auto;background:#fff"/>
+            <div style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;background:#10b981;border-radius:50%;border:2px solid #1e1b4b;display:flex;align-items:center;justify-content:center">
+              <i class="fas fa-check" style="font-size:7px;color:#fff"></i>
             </div>
           </div>
-          <h1 style="font-size:24px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-0.5px">SuperKids India Preschool</h1>
-          <p style="color:rgba(255,255,255,0.5);font-size:13px;margin:0">School Management Portal</p>
+          <h1 style="font-size:22px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-0.3px">SuperKids India Preschool</h1>
+          <p style="color:rgba(255,255,255,0.45);font-size:12px;margin:0;letter-spacing:0.5px;text-transform:uppercase">School Management Portal</p>
         </div>
 
-        <!-- Demo Hint -->
-        <div style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.3);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:rgba(255,255,255,0.75)">
-          <i class="fas fa-info-circle" style="color:#a78bfa;margin-right:6px"></i>
-          <strong style="color:#c4b5fd">Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; parent1 / parent123
+        <!-- Welcome text -->
+        <div style="text-align:center;margin-bottom:28px">
+          <p style="color:rgba(255,255,255,0.6);font-size:14px;margin:0">Welcome back! Please sign in to continue.</p>
         </div>
 
         <!-- Username -->
-        <div class="form-group" style="margin-bottom:16px">
-          <label style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);display:block;margin-bottom:8px">
-            <i class="fas fa-user" style="margin-right:6px;color:#a78bfa"></i>Username
+        <div style="margin-bottom:18px">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.55);display:block;margin-bottom:8px;letter-spacing:0.5px;text-transform:uppercase">
+            Username
           </label>
-          <input id="login-user" placeholder="Enter your username" type="text"
-            style="padding-left:16px"/>
+          <div style="position:relative">
+            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.35);font-size:14px">
+              <i class="fas fa-user"></i>
+            </span>
+            <input id="login-user" placeholder="Enter your username" type="text"
+              style="padding-left:42px;padding-right:16px;width:100%;box-sizing:border-box"/>
+          </div>
         </div>
 
         <!-- Password -->
-        <div class="form-group" style="margin-bottom:8px;position:relative">
-          <label style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);display:block;margin-bottom:8px">
-            <i class="fas fa-lock" style="margin-right:6px;color:#a78bfa"></i>Password
+        <div style="margin-bottom:24px">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.55);display:block;margin-bottom:8px;letter-spacing:0.5px;text-transform:uppercase">
+            Password
           </label>
           <div style="position:relative">
+            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.35);font-size:14px">
+              <i class="fas fa-lock"></i>
+            </span>
             <input id="login-pass" placeholder="Enter your password" type="password"
-              style="padding-right:44px"/>
+              style="padding-left:42px;padding-right:48px;width:100%;box-sizing:border-box"/>
             <button onclick="toggleLoginPassword()" id="toggle-pass-btn"
-              style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:14px;padding:0">
+              style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:rgba(255,255,255,0.35);cursor:pointer;font-size:14px;padding:4px;line-height:1">
               <i class="fas fa-eye" id="pass-eye-icon"></i>
             </button>
           </div>
         </div>
 
         <!-- Error -->
-        <div id="login-err" style="color:#f87171;font-size:13px;margin-bottom:12px;display:none;padding:10px 14px;background:rgba(239,68,68,0.15);border-radius:8px;border:1px solid rgba(239,68,68,0.3)">
-          <i class="fas fa-exclamation-circle" style="margin-right:6px"></i><span id="login-err-text"></span>
+        <div id="login-err" style="display:none;align-items:center;gap:8px;color:#fca5a5;font-size:13px;margin-bottom:16px;padding:10px 14px;background:rgba(239,68,68,0.12);border-radius:10px;border:1px solid rgba(239,68,68,0.25)">
+          <i class="fas fa-exclamation-circle" style="flex-shrink:0"></i>
+          <span id="login-err-text"></span>
         </div>
 
         <!-- Sign In Button -->
         <button onclick="doLogin()" id="login-btn"
-          style="width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px rgba(99,102,241,0.4);transition:all 0.2s;letter-spacing:0.3px"
-          onmouseenter="this.style.transform='translateY(-1px)';this.style.boxShadow='0 12px 32px rgba(99,102,241,0.5)'"
-          onmouseleave="this.style.transform='';this.style.boxShadow='0 8px 24px rgba(99,102,241,0.4)'">
+          style="width:100%;padding:15px;border-radius:12px;border:none;background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 100%);color:#fff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 28px rgba(99,102,241,0.45);transition:transform 0.15s,box-shadow 0.15s;letter-spacing:0.3px"
+          onmouseenter="this.style.transform='translateY(-2px)';this.style.boxShadow='0 14px 36px rgba(99,102,241,0.55)'"
+          onmouseleave="this.style.transform='translateY(0)';this.style.boxShadow='0 8px 28px rgba(99,102,241,0.45)'">
           <i class="fas fa-sign-in-alt"></i> Sign In
         </button>
 
-        <p style="text-align:center;margin-top:24px;font-size:11px;color:rgba(255,255,255,0.25)">
-          SuperKids India Preschool Management System v3.0
+        <p style="text-align:center;margin-top:28px;font-size:11px;color:rgba(255,255,255,0.2);letter-spacing:0.3px">
+          © ${new Date().getFullYear()} SuperKids India Preschool
         </p>
       </div>
     </div>`;
