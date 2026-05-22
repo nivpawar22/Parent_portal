@@ -358,22 +358,10 @@ function renderLogin() {
           <p style="color:rgba(255,255,255,0.5);font-size:13px;margin:0">School Management Portal</p>
         </div>
 
-        <!-- Role Selector -->
-        <div style="display:flex;gap:6px;background:rgba(255,255,255,0.08);padding:5px;border-radius:14px;margin-bottom:24px;border:1px solid rgba(255,255,255,0.1)">
-          <button class="tab-btn active" id="role-admin" onclick="selectRole('admin')"
-            style="flex:1;justify-content:center;color:rgba(255,255,255,0.6);border-radius:10px">
-            <i class="fas fa-shield-alt"></i> Admin / Teacher
-          </button>
-          <button class="tab-btn" id="role-parent" onclick="selectRole('parent')"
-            style="flex:1;justify-content:center;color:rgba(255,255,255,0.6);border-radius:10px">
-            <i class="fas fa-users"></i> Parent
-          </button>
-        </div>
-
         <!-- Demo Hint -->
-        <div id="login-hint" style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.3);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:rgba(255,255,255,0.75)">
+        <div style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.3);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:rgba(255,255,255,0.75)">
           <i class="fas fa-info-circle" style="color:#a78bfa;margin-right:6px"></i>
-          <strong style="color:#c4b5fd">Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123
+          <strong style="color:#c4b5fd">Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; parent1 / parent123
         </div>
 
         <!-- Username -->
@@ -381,7 +369,7 @@ function renderLogin() {
           <label style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);display:block;margin-bottom:8px">
             <i class="fas fa-user" style="margin-right:6px;color:#a78bfa"></i>Username
           </label>
-          <input id="login-user" placeholder="Enter your username" type="text" value="superadmin"
+          <input id="login-user" placeholder="Enter your username" type="text"
             style="padding-left:16px"/>
         </div>
 
@@ -391,7 +379,7 @@ function renderLogin() {
             <i class="fas fa-lock" style="margin-right:6px;color:#a78bfa"></i>Password
           </label>
           <div style="position:relative">
-            <input id="login-pass" placeholder="Enter your password" type="password" value="admin123"
+            <input id="login-pass" placeholder="Enter your password" type="password"
               style="padding-right:44px"/>
             <button onclick="toggleLoginPassword()" id="toggle-pass-btn"
               style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:14px;padding:0">
@@ -434,27 +422,14 @@ function toggleLoginPassword() {
   }
 }
 
-function selectRole(role) {
-  document.getElementById('role-admin').classList.toggle('active', role === 'admin');
-  document.getElementById('role-parent').classList.toggle('active', role === 'parent');
-  if (role === 'admin') {
-    document.getElementById('login-hint').innerHTML = '<strong>Demo:</strong> superadmin / admin123 &nbsp;|&nbsp; subadmin1 / teacher123';
-    document.getElementById('login-user').value = 'superadmin';
-    document.getElementById('login-pass').value = 'admin123';
-  } else {
-    document.getElementById('login-hint').innerHTML = '<strong>Demo:</strong> parent1 / parent123 &nbsp;|&nbsp; parent2 / parent123';
-    document.getElementById('login-user').value = 'parent1';
-    document.getElementById('login-pass').value = 'parent123';
-  }
-}
 
 function doLogin() {
   const u = document.getElementById('login-user').value.trim();
   const p = document.getElementById('login-pass').value.trim();
   const err = document.getElementById('login-err');
-  if (!u || !p) { err.style.display = 'block'; err.textContent = 'Please enter username and password.'; return; }
+  if (!u || !p) { err.style.display = 'flex'; document.getElementById('login-err-text').textContent = 'Please enter username and password.'; return; }
   const user = Session.login(u, p);
-  if (!user) { err.style.display = 'block'; err.textContent = 'Invalid username or password.'; return; }
+  if (!user) { err.style.display = 'flex'; document.getElementById('login-err-text').textContent = 'Invalid username or password.'; return; }
   err.style.display = 'none';
 
   if (user.role === 'parent') navigate('parent-home');
