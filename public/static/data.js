@@ -7,7 +7,7 @@ const DB = (() => {
   const STORE_KEY = 'edutrack_v3';
 
   const defaults = {
-    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolEmail: 'info@superkidsindia.edu', schoolAddress: '123 Education Lane, Mumbai, Maharashtra 400001', schoolLogo: '/static/school-logo.png', principalName: 'Dr. Sarah Mitchell', academicYear: '' },
+    meta: { version: 3, schoolName: 'SuperKids India Preschool', schoolPhone: '+1-800-SUPERKIDS', schoolEmail: 'info@superkidsindia.edu', schoolAddress: '123 Education Lane, Mumbai, Maharashtra 400001', schoolLogo: '/static/school-logo.png', principalName: 'Dr. Sarah Mitchell', academicYear: '', feeDueDates: { installment1: 'At Admission', installment2: '1 Aug - 15 Sep', installment3: '1 Nov - 15 Dec' } },
     users: [
       {
         id: 'u1', role: 'superadmin', name: 'Dr. Sarah Mitchell', email: 'admin@school.edu',
@@ -154,6 +154,13 @@ const DB = (() => {
       { id: 'ev4', title: 'Cultural Festival', description: 'Annual cultural event with performances and exhibitions by students', date: '2024-06-01', time: '3:00 PM', classId: null, type: 'cultural', createdBy: 'u1', createdAt: '2024-04-28T10:00:00' },
     ],
     activityLog: [],
+    feeStructure: [
+      { id: 'fee1', board: 'CBSE', className: 'Nursery', installment1: 6000, installment2: 8000, installment3: 8000, materialFee: 4800 },
+      { id: 'fee2', board: 'CBSE', className: 'Jr. KG', installment1: 6000, installment2: 8000, installment3: 9000, materialFee: 4900 },
+      { id: 'fee3', board: 'CBSE', className: 'Sr. KG', installment1: 8000, installment2: 8000, installment3: 8000, materialFee: 5100 },
+      { id: 'fee4', board: 'CBSE', className: 'Grade 1', installment1: 9000, installment2: 10000, installment3: 9000, materialFee: 5700 },
+      { id: 'fee5', board: 'CBSE', className: 'Grade 2', installment1: 9000, installment2: 10000, installment3: 9000, materialFee: 5700 },
+    ],
     gallery: [
       { id: 'gal1', title: 'Sports Day 2024', description: 'Annual sports day activities with fun races and games', imageData: '', date: '2024-04-10', classId: 'cls1', studentIds: ['s1', 's4'], uploadedBy: 'u2', createdAt: '2024-04-10T09:00:00' },
       { id: 'gal2', title: 'Art Club Exhibition', description: 'Beautiful artwork made by our talented students', imageData: '', date: '2024-04-12', classId: null, studentIds: ['s1', 's5'], uploadedBy: 'u1', createdAt: '2024-04-12T14:00:00' },
@@ -348,6 +355,36 @@ const DB = (() => {
     commit();
   }
 
+  // ---- Fee Structure ----
+  function getFeeStructure(board = null) {
+    const rows = _data.feeStructure || [];
+    return rows.filter(r => !board || r.board === board);
+  }
+
+  function getFeeBoards() {
+    const rows = _data.feeStructure || [];
+    return [...new Set(rows.map(r => r.board))];
+  }
+
+  function addFeeRow(row) {
+    if (!_data.feeStructure) _data.feeStructure = [];
+    _data.feeStructure.push(row);
+    commit();
+  }
+
+  function updateFeeRow(id, fields) {
+    if (!_data.feeStructure) return;
+    const row = _data.feeStructure.find(r => r.id === id);
+    if (row) Object.assign(row, fields);
+    commit();
+  }
+
+  function deleteFeeRow(id) {
+    if (!_data.feeStructure) return;
+    _data.feeStructure = _data.feeStructure.filter(r => r.id !== id);
+    commit();
+  }
+
   // ---- Activity log ----
   function log(userId, action, details) {
     _data.activityLog.unshift({ id: genId('log'), userId, action, details, time: new Date().toISOString() });
@@ -405,6 +442,7 @@ const DB = (() => {
     getAnnouncements,
     getGallery, addGalleryItem, deleteGalleryItem,
     getEvents, addEvent, deleteEvent,
+    getFeeStructure, getFeeBoards, addFeeRow, updateFeeRow, deleteFeeRow,
     calcGrade, calcBMI,
     getMeta, updateMeta,
     defaults
