@@ -16,6 +16,7 @@ function renderManagement() {
   const tabs = [
     { id: 'subadmins', label: 'Sub Admins', icon: 'fa-user-tie' },
     { id: 'parents', label: 'Parents', icon: 'fa-users' },
+    { id: 'fees', label: 'Fee Structure', icon: 'fa-money-bill-wave' },
     { id: 'log', label: 'Activity Log', icon: 'fa-history' },
     { id: 'settings', label: 'School Settings', icon: 'fa-cog' },
   ];
@@ -23,6 +24,7 @@ function renderManagement() {
   const tabContent = {
     subadmins: renderSubAdminsTab(),
     parents: renderParentsTab(),
+    fees: renderFeeStructureTab(),
     log: renderActivityLogTab(),
     settings: renderSettingsTab()
   };
@@ -671,6 +673,249 @@ function clearActivityLog() {
     renderManagement();
     showToast('Log cleared', 'warning');
   }, 'Clear', true);
+}
+
+// ---- Fee Structure Tab ----
+function renderFeeStructureTab() {
+  const boards = DB.getFeeBoards();
+  const dueDates = DB.getMeta().feeDueDates || { installment1: 'At Admission', installment2: '1 Aug - 15 Sep', installment3: '1 Nov - 15 Dec' };
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-money-bill-wave" style="color:#6366f1"></i> Class-wise Fee Structure</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" onclick="printFeeStructure()"><i class="fas fa-print"></i> Print</button>
+          <button class="btn btn-secondary btn-sm" onclick="printFeeStructure()"><i class="fas fa-file-pdf"></i> Export PDF</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddFeeModal()"><i class="fas fa-plus"></i> Add Class Fee</button>
+        </div>
+      </div>
+
+      <div class="form-row-3" style="margin-bottom:20px">
+        <div class="form-group"><label class="form-label">Installment 1st Due</label><input class="form-control" id="due1" value="${dueDates.installment1}" onchange="saveFeeDueDates()"/></div>
+        <div class="form-group"><label class="form-label">Installment 2nd Due</label><input class="form-control" id="due2" value="${dueDates.installment2}" onchange="saveFeeDueDates()"/></div>
+        <div class="form-group"><label class="form-label">Installment 3rd Due</label><input class="form-control" id="due3" value="${dueDates.installment3}" onchange="saveFeeDueDates()"/></div>
+      </div>
+
+      ${boards.length ? boards.map(b => renderFeeBoardTable(b)).join('') : '<div class="empty-state"><i class="fas fa-money-bill-wave"></i><h3>No fee structure added yet</h3></div>'}
+    </div>`;
+}
+
+function renderFeeBoardTable(board) {
+  const rows = DB.getFeeStructure(board);
+  return `
+    <div style="margin-top:24px">
+      <div style="font-weight:800;font-size:14px;color:#1e293b;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #6366f1;text-transform:uppercase;letter-spacing:.03em">${board} Board</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>STD</th><th>Installment 1st</th><th>Installment 2nd</th><th>Installment 3rd</th><th>Total Fees</th><th>Material Fee</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${rows.map(r => {
+              const total = (r.installment1 || 0) + (r.installment2 || 0) + (r.installment3 || 0);
+              return `<tr>
+                <td><strong>${r.className}</strong></td>
+                <td>&#8377;${(r.installment1 || 0).toLocaleString('en-IN')}</td>
+                <td>&#8377;${(r.installment2 || 0).toLocaleString('en-IN')}</td>
+                <td>&#8377;${(r.installment3 || 0).toLocaleString('en-IN')}</td>
+                <td><strong>&#8377;${total.toLocaleString('en-IN')}</strong></td>
+                <td>&#8377;${(r.materialFee || 0).toLocaleString('en-IN')}</td>
+                <td>
+                  <div style="display:flex;gap:4px">
+                    <button class="btn btn-xs btn-primary" title="Edit" onclick="openEditFeeModal('${r.id}')"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-xs btn-danger" title="Delete" onclick="confirmDeleteFeeRow('${r.id}')"><i class="fas fa-trash"></i></button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function saveFeeDueDates() {
+  DB.updateMeta({
+    feeDueDates: {
+      installment1: document.getElementById('due1').value.trim(),
+      installment2: document.getElementById('due2').value.trim(),
+      installment3: document.getElementById('due3').value.trim(),
+    }
+  });
+  showToast('Due dates saved', 'success');
+}
+
+function openAddFeeModal() {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Add Class Fee</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Board *</label><input class="form-control" id="fee-board" placeholder="e.g. CBSE" value="CBSE"/></div>
+          <div class="form-group"><label class="form-label">Class / STD *</label><input class="form-control" id="fee-class" placeholder="e.g. Nursery"/></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Installment 1st *</label><input class="form-control" id="fee-i1" type="number" min="0" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Installment 2nd *</label><input class="form-control" id="fee-i2" type="number" min="0" placeholder="0"/></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Installment 3rd *</label><input class="form-control" id="fee-i3" type="number" min="0" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Material Fee</label><input class="form-control" id="fee-material" type="number" min="0" placeholder="0"/></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewFeeRow()"><i class="fas fa-save"></i> Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveNewFeeRow() {
+  const board = document.getElementById('fee-board').value.trim();
+  const className = document.getElementById('fee-class').value.trim();
+  const i1 = +document.getElementById('fee-i1').value || 0;
+  const i2 = +document.getElementById('fee-i2').value || 0;
+  const i3 = +document.getElementById('fee-i3').value || 0;
+  const material = +document.getElementById('fee-material').value || 0;
+
+  if (!board || !className) { showToast('Please enter board and class', 'error'); return; }
+
+  DB.addFeeRow({ id: DB.genId('fee'), board, className, installment1: i1, installment2: i2, installment3: i3, materialFee: material });
+  document.querySelector('.modal-overlay').remove();
+  showToast('Fee structure added!', 'success');
+  renderManagement();
+}
+
+function openEditFeeModal(id) {
+  const row = DB.getFeeStructure().find(r => r.id === id);
+  if (!row) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header"><h2 class="modal-title">Edit Class Fee</h2><button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Board *</label><input class="form-control" id="fee-board" value="${row.board}"/></div>
+          <div class="form-group"><label class="form-label">Class / STD *</label><input class="form-control" id="fee-class" value="${row.className}"/></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Installment 1st *</label><input class="form-control" id="fee-i1" type="number" min="0" value="${row.installment1 || 0}"/></div>
+          <div class="form-group"><label class="form-label">Installment 2nd *</label><input class="form-control" id="fee-i2" type="number" min="0" value="${row.installment2 || 0}"/></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Installment 3rd *</label><input class="form-control" id="fee-i3" type="number" min="0" value="${row.installment3 || 0}"/></div>
+          <div class="form-group"><label class="form-label">Material Fee</label><input class="form-control" id="fee-material" type="number" min="0" value="${row.materialFee || 0}"/></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditFeeRow('${id}')"><i class="fas fa-save"></i> Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+}
+
+function saveEditFeeRow(id) {
+  const board = document.getElementById('fee-board').value.trim();
+  const className = document.getElementById('fee-class').value.trim();
+  const i1 = +document.getElementById('fee-i1').value || 0;
+  const i2 = +document.getElementById('fee-i2').value || 0;
+  const i3 = +document.getElementById('fee-i3').value || 0;
+  const material = +document.getElementById('fee-material').value || 0;
+
+  if (!board || !className) { showToast('Please enter board and class', 'error'); return; }
+
+  DB.updateFeeRow(id, { board, className, installment1: i1, installment2: i2, installment3: i3, materialFee: material });
+  document.querySelector('.modal-overlay').remove();
+  showToast('Fee structure updated!', 'success');
+  renderManagement();
+}
+
+function confirmDeleteFeeRow(id) {
+  const row = DB.getFeeStructure().find(r => r.id === id);
+  if (!row) return;
+  confirmDialog(`Delete fee structure for "${row.className}" (${row.board})?`, () => {
+    DB.deleteFeeRow(id);
+    showToast('Fee structure deleted', 'warning');
+    renderManagement();
+  });
+}
+
+function printFeeStructure() {
+  const meta = DB.getMeta();
+  const academicYear = meta.academicYear || getAcademicYear();
+  const dueDates = meta.feeDueDates || { installment1: 'At Admission', installment2: '1 Aug - 15 Sep', installment3: '1 Nov - 15 Dec' };
+  const boards = DB.getFeeBoards();
+
+  if (!boards.length) { showToast('No fee structure to export. Add a class fee first.', 'warning'); return; }
+
+  const boardTables = boards.map(board => {
+    const rows = DB.getFeeStructure(board);
+    return `
+    <div class="board-title">${board} Board</div>
+    <table>
+      <thead>
+        <tr><th>STD</th><th>Installment 1st</th><th>Installment 2nd</th><th>Installment 3rd</th><th>Total Fees</th><th>Material Fee</th></tr>
+        <tr class="due-row"><td>Due Dates</td><td>${dueDates.installment1}</td><td>${dueDates.installment2}</td><td>${dueDates.installment3}</td><td></td><td></td></tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => {
+          const total = (r.installment1 || 0) + (r.installment2 || 0) + (r.installment3 || 0);
+          return `<tr>
+            <td><strong>${r.className}</strong></td>
+            <td>${(r.installment1 || 0).toLocaleString('en-IN')}</td>
+            <td>${(r.installment2 || 0).toLocaleString('en-IN')}</td>
+            <td>${(r.installment3 || 0).toLocaleString('en-IN')}</td>
+            <td><strong>${total.toLocaleString('en-IN')}</strong></td>
+            <td>${(r.materialFee || 0).toLocaleString('en-IN')}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/><title>Class-wise Fee Structure – ${meta.schoolName}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;color:#1e293b;padding:24px;background:#fff}
+.header{text-align:center;border:2px solid #1e293b;border-radius:10px;padding:20px 24px;margin-bottom:22px}
+.logo{width:64px;height:64px;border-radius:50%;object-fit:cover;margin-bottom:8px}
+.school-name{font-size:24px;font-weight:900;letter-spacing:.03em}
+.address{font-size:12px;color:#475569;margin-top:4px}
+.contact{font-size:12px;color:#475569;margin-top:2px}
+.admissions{display:inline-block;margin-top:12px;padding:6px 22px;background:#1e1b4b;color:#fff;font-size:16px;font-weight:800;letter-spacing:.08em;border-radius:6px}
+.year{font-size:13px;font-weight:700;margin-top:8px;color:#334155}
+.board-title{font-size:15px;font-weight:800;text-align:center;background:#eef2ff;color:#1e1b4b;padding:8px;border-radius:6px;margin:18px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse;margin-bottom:6px}
+th,td{border:1px solid #94a3b8;padding:8px 10px;font-size:13px;text-align:center}
+th{background:#f1f5f9;font-weight:700}
+.due-row td{font-size:11px;color:#64748b;font-weight:600;background:#f8fafc}
+tbody tr:nth-child(even){background:#f8fafc}
+.footer-note{font-size:11px;color:#64748b;text-align:center;margin-top:18px;line-height:1.6}
+@media print{body{padding:0}@page{margin:1cm}}
+</style></head><body>
+<div class="header">
+  <img src="${meta.schoolLogo || '/static/school-logo.png'}" class="logo" alt="Logo"/>
+  <div class="school-name">${meta.schoolName}</div>
+  ${meta.schoolAddress ? `<div class="address">&#128205; ${meta.schoolAddress}</div>` : ''}
+  <div class="contact">${meta.schoolPhone ? `&#128222; ${meta.schoolPhone}` : ''}${meta.schoolPhone && meta.schoolEmail ? ' &nbsp; ' : ''}${meta.schoolEmail ? `&#9993; ${meta.schoolEmail}` : ''}</div>
+  <div class="admissions">ADMISSIONS OPEN</div>
+  <div class="year">Academic Year ${academicYear}</div>
+</div>
+${boardTables}
+<div class="footer-note">Fees once paid are non-refundable. For queries, please contact the school office.</div>
+<script>window.onload=()=>{window.print();};<\/script>
+</body></html>`;
+
+  const win = window.open('', '_blank');
+  if (win) { win.document.write(html); win.document.close(); }
+  else showToast('Please allow popups to print / export PDF', 'warning');
 }
 
 // ---- Settings Tab ----
